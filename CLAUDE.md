@@ -49,6 +49,7 @@ src/
       SetScheduler.ts  når dønningene kommer (sett på 3–6, rolige perioder med småbølger)
       dispersion.ts    lineær bølgeteori (bølgetall, fase- og gruppefart)
       OceanMesh.ts     havflaten, oppdatert fra WaveModel hvert bilde, + vannshaderen
+      LipMesh.ts       leppa som kastes fram fra kammen der bølgen brekker (eget bånd, bygges hvert bilde)
   player/
     Surfer.ts          posisjon, fart, tilstandsmaskin, steer() (skjermrelativ styring)
     SurferModel.ts     boksfiguren og animasjonen
@@ -69,6 +70,9 @@ src/
   ved siden av et punkt som alt brekker, `breakSpread`), høyden faller mot `stableRatio` × dybde og bølgen
   reformerer under `reformRatio` × dybde. Derfor peeler bølgen langs skrå banker og closer ut langs rette.
 - Skum er data i modellen (`foam` foran kammen, `foamTrail` bak) og sendes til havmeshen som `aFoam`.
+  `sample()` gir også `foam` og legger skumveggens fart (`waves.boreFlow` × bølgefart) inn i strømmen,
+  så padleren blir skjøvet innover av brutt vann.
+- Leppa (`LipMesh`) tegnes der `breaking` er satt og `foam` < 1: `foam` er hvor langt kastet har kommet.
 - Hovedbanken i `spots.ts` er A-formet: toppunktet ytterst, armene skrår inn mot land (negativ helning),
   med en grunn hylle innenfor (`shoreWidth`) så bølgen fortsetter å brekke.
 - Havmeshen og surferfysikken bruker samme formler (`crestProfile`). Ikke dupliser bølgematte i shadere.
@@ -96,8 +100,7 @@ src/
 
 - **Fase 1 (ferdig):** oppsett, pixel-pipeline, strand/hav, rolige dønninger med sett-struktur, gå og padle,
   tastatur + touch, HUD.
-- **Fase 2 (påbegynt):** sett, shoaling, breakpoint, peeling og skum er inne. Gjenstår: leppe som kaster,
-  og at skumveggen påvirker surferen.
+- **Fase 2 (ferdig):** sett, shoaling, breakpoint, peeling vs. closeout, leppe, skum og skumvegg som skyver.
 - **Fase 3:** duck dive, skumvegger som skyver deg, wipeouts og ferdighetsnivå.
 - **Fase 4:** ta bølgen, pop-up-timing og riding med svinging på bølgeflaten.
 - **Fase 5:** finpuss: barrel/rør, spray, lyd, flere spotter, menyer.

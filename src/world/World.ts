@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { sharedUniforms } from '../render/shading';
 import { Bathymetry } from './bathymetry/Bathymetry';
 import type { SpotDef } from './bathymetry/spots';
+import { LipMesh } from './ocean/LipMesh';
 import { OceanMesh } from './ocean/OceanMesh';
 import { WaveModel } from './ocean/WaveModel';
 import { Sky } from './Sky';
@@ -14,6 +15,7 @@ export class World {
   readonly waves: WaveModel;
 
   private readonly ocean: OceanMesh;
+  private readonly lip: LipMesh;
 
   constructor(spot: SpotDef) {
     this.bathymetry = new Bathymetry(spot);
@@ -21,7 +23,8 @@ export class World {
     this.waves.prewarm();
 
     this.ocean = new OceanMesh(this.waves, this.bathymetry);
-    this.scene.add(new Sky().mesh, new Terrain(this.bathymetry).mesh, this.ocean.mesh);
+    this.lip = new LipMesh(this.waves);
+    this.scene.add(new Sky().mesh, new Terrain(this.bathymetry).mesh, this.ocean.mesh, this.lip.mesh);
   }
 
   /** Vanndybden i (x, z) akkurat nå, med bølger. Negativ på tørt land. */
@@ -43,5 +46,6 @@ export class World {
   /** Oppdaterer det som tegnes, sentrert rundt focus (surferen). Kalles rett før rendering. */
   updateVisuals(focus: THREE.Vector3): void {
     this.ocean.update(focus.x, focus.z);
+    this.lip.update(focus.x);
   }
 }

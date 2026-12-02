@@ -106,8 +106,15 @@ export const CONFIG = {
     /** Hvor fort en brytende bølge mister høyde (per dybde tilbakelagt). */
     breakDecay: 0.06,
     /** Hvor raskt skummet velter ned over forsiden (per sekund), og hvor raskt det forsvinner igjen. */
-    foamRise: 1.6,
+    foamRise: 1.0,
     foamFade: 0.7,
+    /** Hvor mye av bølgefarten det brutte vannet i skumveggen har (skyver surferen innover). */
+    boreFlow: 0.55,
+    /** Leppa som kastes fram der bølgen brekker: rekkevidde = lipReach + lipReachPerHeight × H (meter). */
+    lipReach: 0.7,
+    lipReachPerHeight: 0.9,
+    /** Hvor langt til hver side av surferen leppa tegnes (meter). */
+    lipDrawRange: 140,
     /** Hvor langt ned på forsiden skummet rekker (meter, pluss litt per meter bølgehøyde). */
     foamFrontLength: 2.2,
     /** Skumteppet bak kammen: største lengde (meter) og hvor fort det krymper etter brytingen (m/s). */

@@ -23,10 +23,12 @@ export interface WaveSample {
   flowX: number;
   flowY: number;
   flowZ: number;
+  /** Skum fra brytende bølger her (0–1). */
+  foam: number;
 }
 
 export function createWaveSample(): WaveSample {
-  return { height: 0, nx: 0, ny: 1, nz: 0, flowX: 0, flowY: 0, flowZ: 0 };
+  return { height: 0, nx: 0, ny: 1, nz: 0, flowX: 0, flowY: 0, flowZ: 0, foam: 0 };
 }
 
 /**
@@ -339,6 +341,8 @@ export class WaveModel {
     let fx = 0;
     let fy = 0;
     let fz = 0;
+    let foamHere = 0;
+    const w = CONFIG.waves;
 
     for (const wave of this.waves) {
       if (z > wave.zMax + wave.maxLength || z < wave.zMin - wave.maxLength) continue;
@@ -348,6 +352,8 @@ export class WaveModel {
       if (s <= -1 || s >= 1) continue;
       const H = wave.height[i] + (wave.height[i + 1] - wave.height[i]) * t;
       if (H < 1e-4) continue;
+      const foam = wave.foam[i] + (wave.foam[i + 1] - wave.foam[i]) * t;
+      const trail = wave.foamTrail[i] + (wave.foamTrail[i + 1] - wave.foamTrail[i]) * t;
       const beta = wave.sharp[i] + (wave.sharp[i + 1] - wave.sharp[i]) * t;
       const skew = wave.skew[i] + (wave.skew[i + 1] - wave.skew[i]) * t;
       const slope = wave.slope[i] + (wave.slope[i + 1] - wave.slope[i]) * t;
@@ -366,6 +372,19 @@ export class WaveModel {
       fx += (u * slope) / norm;
       fz += -u / norm;
       fy += dEta * speed * norm;
+
+      // Skumveggen: brutt vann som veltes framover med nesten bølgens egen fart og tar brettet med seg.
+      // Teppet bak drar også, men svakere jo lenger bak kammen.
+      const dz = z - crest;
+      let bore = 0;
+      if (dz <= 0 && dz > -foam * (w.foamFrontLength + H * 1.5)) bore = foam;
+      else if (dz > 0 && dz < trail) bore = 0.4 * Math.min(1, trail / 4) * (1 - dz / trail);
+      if (bore > 0) {
+        const push = speed * w.boreFlow * bore;
+        fx += (push * slope) / norm;
+        fz += -push / norm;
+        if (bore > foamHere) foamHere = bore;
+      }
     }
 
     for (const r of this.ripples) {
@@ -384,6 +403,7 @@ export class WaveModel {
     out.flowX = fx;
     out.flowY = fy;
     out.flowZ = fz;
+    out.foam = foamHere;
     return out;
   }
 

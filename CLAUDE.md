@@ -1,0 +1,100 @@
+# Surfa
+
+3D surfespill i pixel-art-stil for nettleseren (PC og mobil). Vite + TypeScript + Three.js, ingen motor.
+Kommentarer og UI-tekst er på norsk, commit-meldinger på engelsk.
+
+## Visjon
+
+Spilleren styrer en surfer: går på stranden, padler ut, dukker under bølger (duck dive), posisjonerer
+seg i lineupen, tar en bølge (snu, padle, pop-up til riktig tid) og rir den langs bølgeflaten.
+Bølgene følger ekte dynamikk uten væskesimulering: dønninger i SETT, shoaling over dybdekartet,
+bryting der H > ca. 0,78 × dybde, peeling langs skrå banker og closeout langs rette.
+Stilen er 3D rendret som fin pixel art (t3ssel8r-inspirert).
+
+## Kommandoer
+
+- `npm run dev` – utviklingsserver (`.claude/launch.json` har oppsettet `surfa-dev` på port 5173)
+- `npm run build` – typesjekk + bygg til `dist/`
+- `npm run typecheck`
+- I dev ligger spillet på `window.surfa` (f.eks. `surfa.step(1/60)`, `surfa.surfer.position`). `?fps` viser
+  bildefrekvens, `?touch` tvinger fram berøringskontrollene.
+
+## Koordinater
+
+- x langs stranden, z ut fra land (z = 0 ved vannkanten, +z utover havet), y opp. Meter og sekunder.
+- Middelvannstand er y = 0. Dybdekartet gir bunnhøyde (negativ under vann).
+- `heading` 0 = mot +z, økende mot +x. Kameraet er fast: opp på skjermen er +z, høyre er −x.
+- Sett fra surferen med ansiktet mot land er +x til høyre, så en bølge som peeler mot +x er en «høyre».
+
+## Arkitektur
+
+```
+src/
+  config.ts            ALLE konstanter (fysikk, bølger, dønning/sett, kamera, rendering)
+  Game.ts, main.ts     spilløkka: input → verden → surfer → kamera → tegn → HUD
+  render/
+    PixelRenderer.ts   lavoppløselig mål (farge + normal/maske + dybde) → omriss, Bayer-dithering, palett
+    CameraRig.ts       fast ortografisk kamera ovenfra, snappet til pikselrutenettet
+    shading.ts         felles uniformer og GLSL (toon-lys, tåke, støy, MRT-utdata), createToonMaterial
+    palette.ts         paletten (32 farger) og navngitte grunnfarger
+  world/
+    World.ts           samler dybdekart, bølgemodell, terreng og hav
+    Terrain.ts         strand, sanddyner, åser (våt/tørr sand i shaderen)
+    bathymetry/        spots.ts (spotter som data) + Bathymetry.ts (analytisk form bakt til rutenett)
+    ocean/
+      WaveModel.ts     ÉN kilde til sannhet for vannflaten: height(), sample(), sampleSwellGrid()
+      SetScheduler.ts  når dønningene kommer (sett på 3–6, rolige perioder med småbølger)
+      dispersion.ts    lineær bølgeteori (bølgetall, fase- og gruppefart)
+      OceanMesh.ts     havflaten, oppdatert fra WaveModel hvert bilde, + vannshaderen
+  player/
+    Surfer.ts          posisjon, fart, tilstandsmaskin, steer() (skjermrelativ styring)
+    SurferModel.ts     boksfiguren og animasjonen
+    states/            SurferState + WalkingState, PaddlingState
+  input/               Input.ts samler KeyboardSource og TouchSource til InputState
+  ui/                  Hud.ts (lavoppløselig lerret) og pixelFont.ts (5×7-font med ÆØÅ)
+```
+
+### Bølgemodellen
+
+- Hver dønning er en `SwellWave`: en kamlinje `crestZ(x)` med egen fart, høyde, bølgelengde og energi i
+  hvert punkt langs kammen. `update(dt)` flytter kammen langs sin normal med lokal bølgefart, så den
+  bøyer seg rundt banker (refraksjon) og vokser på grunt vann (shoaling).
+- Modellen er tidsstyrt: `update(dt)` først, deretter gir `sample(x, z)` høyde, normal og strøm «nå».
+- Fase 1 har ingen bryting: høyden dempes mot `waves.maxHeightToDepth × dybde` i `stepWave()`. Det er der
+  brytekriteriet (`waves.breakRatio`) skal inn i Fase 2, per punkt langs kammen (gir peeling/closeout).
+- Havmeshen og surferfysikken bruker samme formler (`crestProfile`). Ikke dupliser bølgematte i shadere.
+
+### Rendering
+
+- Bildet rendres i ca. 480×270 (`render.targetPixels`) og skaleres opp av nettleseren med et helt antall
+  skjermpiksler per piksel (`image-rendering: pixelated`).
+- Alle materialer er egne ShaderMaterial (GLSL3) som skriver farge + normal/omrissmaske via `writeOutput`.
+  Maske: 0 = ingen omriss (vann), 0,5 = dybdekanter (terreng), 1 = dybde- og normalkanter (figurer).
+- Farger er rene sRGB-verdier hele veien (`ColorManagement` er av); paletten i `palette.ts` er fasit.
+- Slake dønninger synes ovenfra bare fordi vannshaderen lyssetter helningen i trinn (`ocean.reliefGain`)
+  og tegner en lys linje på toppene (`ocean.crestLineWidth`).
+- Mot pixel crawl: `CameraRig` snapper kameraet til pikselrutenettet og `PixelRenderer` forskyver det
+  ferdige lerretet med resten (under én piksel).
+
+### Surferen
+
+- Tilstandsmaskin: `walking` → `paddling` (dybde > `surfer.enterPaddleDepth`) og tilbake (< `exitPaddleDepth`).
+  Nye tilstander legges i `player/states/`, i `SurferStateId` og i `states`-tabellen i `Surfer.ts`.
+- Padling: padletak gir kraft i pulser, motstand regnes mot vannets strøm, og helningen på vannflaten drar
+  brettet nedover (`paddle.slopeGravity`) – grunnlaget for å ta bølger i Fase 4.
+
+## Fase-plan
+
+- **Fase 1 (ferdig):** oppsett, pixel-pipeline, strand/hav, rolige dønninger med sett-struktur, gå og padle,
+  tastatur + touch, HUD.
+- **Fase 2:** bølgesystem med sett, shoaling, breakpoint, peeling vs. closeout, leppe og skumvegg.
+- **Fase 3:** duck dive, skumvegger som skyver deg, wipeouts og ferdighetsnivå.
+- **Fase 4:** ta bølgen, pop-up-timing og riding med svinging på bølgeflaten.
+- **Fase 5:** finpuss: barrel/rør, spray, lyd, flere spotter, menyer.
+
+## Kjent / ikke gjort
+
+- Handlingsknappen (mellomrom / knapp nede til høyre) leses, men gjør ingenting før Fase 3.
+- Kameraet var først bak surferen i perspektiv; det ble byttet til fast vinkel ovenfra etter ønske.
+  Himmel og sol vises derfor ikke (himmelgradienten brukes fortsatt til speiling i vannet).
+- Refraksjon påvirker ikke bølgehøyden (ingen fokusering av energi), bare retningen på kammen.

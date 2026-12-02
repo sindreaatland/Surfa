@@ -1,0 +1,144 @@
+import * as THREE from 'three';
+import { CONFIG } from '../config';
+import { COLORS } from '../render/palette';
+import { createToonMaterial } from '../render/shading';
+
+/** Det tilstandene bestemmer om hvordan figuren skal se ut. Modellen glatter overgangene selv. */
+export interface SurferAnim {
+  /** 0 = står oppreist med brettet under armen, 1 = ligger på brettet. */
+  prone: number;
+  /** Gangsyklusen (radianer) og hvor kraftig han går (0–1). */
+  walkCycle: number;
+  walkAmount: number;
+  /** Padlesyklusen for venstre og høyre arm (0–1). 0 er hvilestilling med hendene i vannet foran. */
+  armCycle: [number, number];
+}
+
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+/** Armens vinkel i hvilestilling når han ligger: fram og ned i vannet. */
+const ARM_REST = -2.64;
+/** Andelen av armens sirkel som er selve taket (resten er armen tilbake gjennom lufta). */
+const ARM_PULL_SWEEP = 0.39;
+
+/**
+ * Surferen bygget av bokser. Modellen peker mot +z, med føttene (eller brettet) i origo.
+ * Venstre side er +x.
+ */
+export class SurferModel {
+  readonly root = new THREE.Group();
+
+  private readonly board = new THREE.Group();
+  private readonly body = new THREE.Group();
+  private readonly head = new THREE.Group();
+  private readonly arms: [THREE.Group, THREE.Group];
+  private readonly legs: [THREE.Group, THREE.Group];
+
+  private prone = 0;
+
+  private readonly carryPosition = new THREE.Vector3(-0.43, 0.9, 0.08);
+  private readonly carryRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.16, 0, Math.PI / 2));
+  private readonly pronePosition = new THREE.Vector3(0, 0.01, 0);
+  private readonly proneRotation = new THREE.Quaternion();
+
+  constructor() {
+    const skin = createToonMaterial(COLORS.skin);
+    const hair = createToonMaterial(COLORS.hair);
+    const shorts = createToonMaterial(COLORS.shorts);
+    const boardMaterial = createToonMaterial(COLORS.board);
+    const stripe = createToonMaterial(COLORS.boardStripe);
+    const fin = createToonMaterial(COLORS.wetsuit);
+
+    const box = (
+      parent: THREE.Object3D,
+      material: THREE.Material,
+      w: number,
+      h: number,
+      d: number,
+      x: number,
+      y: number,
+      z: number,
+    ): THREE.Mesh => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+      return mesh;
+    };
+
+    // Brettet: dekk, en smalere nese som bøyer litt opp, hale, stripe og finne.
+    const b = CONFIG.surfer.board;
+    const deckLength = b.length * 0.76;
+    box(this.board, boardMaterial, b.width, b.thickness, deckLength, 0, 0, -0.04 * b.length);
+    const nose = box(this.board, boardMaterial, b.width * 0.7, b.thickness * 0.9, b.length * 0.16, 0, 0.012, 0.41 * b.length);
+    nose.rotation.x = -0.13;
+    box(this.board, boardMaterial, b.width * 0.74, b.thickness * 0.9, b.length * 0.1, 0, 0, -0.455 * b.length);
+    box(this.board, stripe, b.width * 0.2, 0.012, deckLength * 0.96, 0, b.thickness / 2, -0.04 * b.length);
+    box(this.board, fin, 0.03, 0.17, 0.22, 0, -b.thickness / 2 - 0.08, -0.38 * b.length);
+
+    // Kroppen har origo i hofta.
+    box(this.body, shorts, 0.42, 0.27, 0.25, 0, -0.04, 0);
+    box(this.body, skin, 0.4, 0.5, 0.22, 0, 0.33, 0);
+    this.head.position.set(0, 0.6, 0);
+    box(this.head, skin, 0.23, 0.23, 0.23, 0, 0.13, 0);
+    box(this.head, hair, 0.26, 0.1, 0.26, 0, 0.27, -0.005);
+    box(this.head, hair, 0.26, 0.17, 0.08, 0, 0.17, -0.1);
+    this.body.add(this.head);
+
+    const limb = (x: number, y: number, w: number, length: number, material: THREE.Material): THREE.Group => {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, y, 0);
+      pivot.rotation.order = 'YXZ';
+      box(pivot, material, w, length, w, 0, -length / 2 + 0.03, 0);
+      this.body.add(pivot);
+      return pivot;
+    };
+    this.arms = [limb(0.26, 0.53, 0.11, 0.58, skin), limb(-0.26, 0.53, 0.11, 0.58, skin)];
+    this.legs = [limb(0.11, -0.1, 0.155, 0.84, skin), limb(-0.11, -0.1, 0.155, 0.84, skin)];
+
+    this.root.add(this.board, this.body);
+    this.update(0, { prone: 0, walkCycle: 0, walkAmount: 0, armCycle: [0, 0] });
+  }
+
+  /** Armens vinkel rundt skuldra for et punkt i padlesyklusen. Taket er første halvdel. */
+  private static armAngle(cycle: number): number {
+    const turn = cycle < 0.5 ? (cycle / 0.5) * ARM_PULL_SWEEP : ARM_PULL_SWEEP + ((cycle - 0.5) / 0.5) * (1 - ARM_PULL_SWEEP);
+    return ARM_REST + turn * Math.PI * 2;
+  }
+
+  update(dt: number, anim: SurferAnim): void {
+    this.prone += (anim.prone - this.prone) * (1 - Math.exp(-7 * dt));
+    if (dt === 0) this.prone = anim.prone;
+    const p = this.prone * this.prone * (3 - 2 * this.prone);
+    const standing = 1 - p;
+
+    const swing = Math.sin(anim.walkCycle) * 0.7 * anim.walkAmount * standing;
+    const bob = Math.abs(Math.cos(anim.walkCycle)) * 0.04 * anim.walkAmount * standing;
+
+    // Kroppen: oppreist, eller liggende med brystet litt løftet.
+    this.body.position.set(0, lerp(0.92 + bob, 0.21, p), lerp(0, -0.3, p));
+    this.body.rotation.x = lerp(0.07 * anim.walkAmount, 1.4, p);
+    this.body.rotation.y = swing * 0.12;
+    this.head.rotation.x = lerp(0, -1.0, p);
+
+    // Beina: pendler når han går, ligger rett bakover (med et lite spark) når han padler.
+    const kick = 0.07 * Math.sin(anim.armCycle[0] * Math.PI * 2);
+    this.legs[0].rotation.x = swing + p * (0.17 + kick);
+    this.legs[1].rotation.x = -swing + p * (0.17 - kick);
+
+    // Armene: venstre pendler fritt, høyre holder brettet. Liggende går de i padlesirkel, vinklet ut forbi brettet.
+    const standX = [-swing * 0.85, 0.14];
+    const standZ = [0.09, -0.44];
+    for (let i = 0; i < 2; i++) {
+      const outward = i === 0 ? 1 : -1;
+      const arm = this.arms[i];
+      arm.rotation.x = lerp(standX[i], SurferModel.armAngle(anim.armCycle[i]), p);
+      arm.rotation.y = outward * 0.5 * p;
+      arm.rotation.z = standZ[i] * standing;
+    }
+
+    // Brettet: under høyre arm når han står, under kroppen når han ligger.
+    this.board.position.lerpVectors(this.carryPosition, this.pronePosition, p);
+    this.board.position.y += bob * 0.6 + Math.sin(p * Math.PI) * 0.12;
+    this.board.quaternion.slerpQuaternions(this.carryRotation, this.proneRotation, p);
+  }
+}

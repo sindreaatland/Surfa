@@ -208,6 +208,8 @@ export const CONFIG = {
     heights: [11, 6.5] as number[],
     distances: [32, 20] as number[],
     targetHeight: 1.0,
+    /** Kameraet tipper aldri mer ned enn dette, så horisonten blir stående i bildet. */
+    maxPitchDeg: 15,
     /** Hvor langt til venstre for midten surferen står i bildet, som andel av avstanden til ham. */
     sideOffset: 0.3,
     /** Hvor raskt kameraet henter inn surferen. Lavt tall = det siger rolig etter. */

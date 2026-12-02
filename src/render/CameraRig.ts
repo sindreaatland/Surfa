@@ -58,7 +58,7 @@ export class CameraRig {
     this.height += (c.heights[this.zoomIndex] - this.height) * zoom;
 
     // Helningen følger av høyde og avstand; den endres bare mens man zoomer.
-    const pitch = Math.asin(Math.min(0.9, this.height / this.distance));
+    const pitch = Math.min(c.maxPitchDeg * deg, Math.asin(Math.min(0.9, this.height / this.distance)));
     this.camera.rotation.set(-pitch, c.yawDeg * deg + Math.PI, 0);
     this.camera.updateMatrixWorld();
     this.right.setFromMatrixColumn(this.camera.matrixWorld, 0);
@@ -69,6 +69,7 @@ export class CameraRig {
     this.position
       .copy(this.target)
       .addScaledVector(this.forward, -this.distance)
+      .setY(this.target.y - CONFIG.camera.targetHeight + this.height)
       .addScaledVector(this.right, c.sideOffset * this.distance);
 
     // Snapp posisjonen til pikselrutenettet i surferens avstand.

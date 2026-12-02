@@ -13,7 +13,7 @@ function barHeight(bar: BarDef, x: number, z: number): number {
   // Myk knekk ved toppunktet så ryggen ikke får en skarp vinkel.
   const zc = bar.z + slope * (Math.sqrt(dx * dx + 400) - 20);
   const along = dx / bar.length;
-  const cross = (z - zc) / bar.width;
+  const cross = (z - zc) / (z < zc ? (bar.shoreWidth ?? bar.width) : bar.width);
   return bar.height * Math.exp(-along * along - cross * cross);
 }
 

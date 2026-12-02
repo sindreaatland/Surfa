@@ -4,12 +4,12 @@ Et surfespill i nettleseren: 3D rendret som pixel art, med bølger som følger d
 
 **Spill:** https://sindreaatland.github.io/Surfa/
 
-Fase 1: gå på stranden, vad ut og padle rundt blant dønningene.
+Så langt: gå på stranden, vad ut og padle rundt blant bølger som brekker bortover banken.
 
 ## Kontroller
 
-- **PC:** piltaster eller WASD for å gå/padle dit du peker, Z for zoom.
-- **Mobil:** spak nede til venstre, zoomknapp oppe til høyre. Knappen nede til høyre brukes i senere faser.
+- **PC:** venstre/høyre (eller A/D) snur surferen, opp (W) går/padler framover, Z for zoom.
+- **Mobil:** spak nede til venstre (sideveis snur, opp går framover), zoomknapp oppe til høyre. Knappen nede til høyre brukes i senere faser.
 
 ## Kjøre lokalt
 

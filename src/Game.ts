@@ -14,8 +14,8 @@ const STATE_LABELS: Record<SurferStateId, string> = {
 };
 
 const HELP: Record<SurferStateId, { keys: string[]; touch: string[] }> = {
-  walking: { keys: ['PILER/WASD: GÅ', 'Z: ZOOM'], touch: ['SPAK: GÅ'] },
-  paddling: { keys: ['PILER/WASD: PADLE', 'Z: ZOOM'], touch: ['SPAK: PADLE'] },
+  walking: { keys: ['←→: SNU  ↑: GÅ', 'Z: ZOOM'], touch: ['SPAK: ←→ SNU, ↑ GÅ'] },
+  paddling: { keys: ['←→: SNU  ↑: PADLE', 'Z: ZOOM'], touch: ['SPAK: ←→ SNU, ↑ PADLE'] },
 };
 
 /** Spilløkka: leser input, flytter verden og surferen, og tegner. */

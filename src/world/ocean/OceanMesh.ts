@@ -8,14 +8,17 @@ import type { WaveModel } from './WaveModel';
 const vertexShader = /* glsl */ `
 // x: høyde, y og z: normalens x- og z-komponent, w: dønningens helning langs z (uten småkrusning)
 attribute vec4 aWave;
+attribute float aFoam;
 uniform vec2 uCenter;
 
 varying vec3 vWorldPos;
 varying vec3 vNormal;
 varying float vSwellSlope;
+varying float vFoam;
 
 void main() {
   vSwellSlope = aWave.w;
+  vFoam = aFoam;
   vec3 worldPos = vec3(position.x + uCenter.x, aWave.x, position.z + uCenter.y);
   vWorldPos = worldPos;
   vNormal = vec3(aWave.y, sqrt(max(0.0, 1.0 - aWave.y * aWave.y - aWave.z * aWave.z)), aWave.z);
@@ -42,6 +45,7 @@ uniform float uCrestWidth;
 varying vec3 vWorldPos;
 varying vec3 vNormal;
 varying float vSwellSlope;
+varying float vFoam;
 
 void main() {
   vec3 n = normalize(vNormal);
@@ -63,8 +67,10 @@ void main() {
   // baksiden lys, i tydelige trinn. Toppene er lysere og dalene mørkere.
   // Bare dønningen teller her, ellers drukner de lange linjene i småkrusning.
   float face = clamp(vSwellSlope * uReliefGain, -1.0, 1.0);
-  face = floor(face * 2.0 + 0.5) / 2.0;
-  body *= 1.0 - 0.26 * face + clamp(vWorldPos.y * 0.45, -0.14, 0.18);
+  face = floor(face * 3.0 + 0.5) / 3.0;
+  // Forsiden er mørk nederst og lysner mot toppen, der lyset slipper gjennom den tynne kammen.
+  body *= 1.0 - 0.4 * face + clamp(vWorldPos.y * 0.3, -0.12, 0.3);
+  body = mix(body, uShallow, max(face, 0.0) * smoothstep(0.45, 1.1, vWorldPos.y) * 0.55);
   body *= mix(1.0, blobShadow(vWorldPos), 0.5);
 
   // Litt speiling av himmelen på flatene som vender bort.
@@ -80,7 +86,7 @@ void main() {
   float sparkle = hash21(floor(gl_FragCoord.xy) + floor(uTime * 5.0) * 17.0);
   vec3 facet = normalize(mix(n, steep, 0.45) + vec3(sparkle - 0.5, 0.0, fract(sparkle * 7.0) - 0.5) * 0.1);
   float glint = dot(reflect(-view, facet), uSunVisualDir);
-  color = mix(color, vec3(1.0), step(0.9985, glint) * step(0.72, fract(sparkle * 13.0)));
+  color = mix(color, vec3(1.0), step(0.9992, glint) * step(0.86, fract(sparkle * 13.0)));
 
   // Skum langs strandkanten: en kant helt innerst og tynne linjer som driver innover.
   float wobble = valueNoise(vec2(vWorldPos.x * 0.35, uTime * 0.25));
@@ -88,6 +94,18 @@ void main() {
   float line = step(abs(depth - 0.16 - 0.05 * sin(uTime * 0.6 + vWorldPos.x * 0.13) - 0.06 * wobble), 0.012);
   float foam = max(step(depth, edge), line * step(0.35, valueNoise(vec2(vWorldPos.x * 0.6, uTime * 0.15))));
   color = mix(color, uFoam, foam);
+
+  // Skum fra brytende bølger: tett og hvitt på forsiden, og et teppe bak som rives opp i flak og striper.
+  float churn = valueNoise(vWorldPos.xz * 1.3 + vec2(0.0, uTime * 0.5)) * 0.55
+    + valueNoise(vWorldPos.xz * 3.7 - vec2(uTime * 0.3, 0.0)) * 0.45;
+  float whitewater = step(churn * 0.92 + 0.04, vFoam);
+  // Skumveggen har volum: toppen er hvit, forsiden ligger i skygge i trinn, med klumper som velter.
+  float tumble = valueNoise(vec2(vWorldPos.x * 0.9, vWorldPos.z * 2.2 + uTime * 2.0));
+  float foamShadow = clamp(max(face, 0.0) * smoothstep(0.55, 0.0, vWorldPos.y) + (tumble - 0.55) * 0.5, 0.0, 1.0);
+  foamShadow = floor(foamShadow * 2.0 + 0.5) / 2.0;
+  vec3 foamColor = mix(uFoam, uShallow, foamShadow * 0.5);
+  foamColor = mix(foamColor, uAqua, step(0.62, churn) * step(vFoam, 0.8) * (1.0 - foamShadow));
+  color = mix(color, foamColor, whitewater);
 
   writeOutput(applyFog(color, vWorldPos), mat3(viewMatrix) * n, 0.0);
 }
@@ -107,6 +125,8 @@ export class OceanMesh {
   private readonly xs: Float32Array;
   private readonly zs: Float32Array;
   private readonly heights: Float32Array;
+  private readonly foam: Float32Array;
+  private readonly foamAttribute: THREE.BufferAttribute;
   private readonly rippleWeight: Float32Array;
   private readonly waveAttribute: THREE.BufferAttribute;
   private readonly center: THREE.Vector2;
@@ -129,6 +149,7 @@ export class OceanMesh {
     this.xs = new Float32Array(side);
     this.zs = new Float32Array(side);
     this.heights = new Float32Array(side * side);
+    this.foam = new Float32Array(side * side);
 
     this.rippleWeight = new Float32Array(side * side);
     const positions = new Float32Array(side * side * 3);
@@ -164,6 +185,9 @@ export class OceanMesh {
     this.waveAttribute = new THREE.BufferAttribute(new Float32Array(side * side * 4), 4);
     this.waveAttribute.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('aWave', this.waveAttribute);
+    this.foamAttribute = new THREE.BufferAttribute(this.foam, 1);
+    this.foamAttribute.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('aFoam', this.foamAttribute);
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
 
     // Dybdekartet som tekstur, så vannfargen følger bunnen piksel for piksel.
@@ -234,7 +258,8 @@ export class OceanMesh {
     const last = side - 1;
 
     // Først dønningen alene: helningen langs z brukes til relieffet i lyssettingen.
-    this.waves.sampleSwellGrid(this.xs, this.zs, h);
+    this.waves.sampleSwellGrid(this.xs, this.zs, h, this.foam);
+    this.foamAttribute.needsUpdate = true;
     for (let j = 0; j < side; j++) {
       const j0 = j > 0 ? j - 1 : 0;
       const j1 = j < last ? j + 1 : last;

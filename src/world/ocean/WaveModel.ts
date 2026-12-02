@@ -32,27 +32,38 @@ export function createWaveSample(): WaveSample {
 /**
  * Formen på én bølge på tvers av kammen, som funksjon av s = avstand fra kammen i bølgelengder.
  * s = 0 er kammen, s = ±0,5 er dalene. Vinduet cos² gjør at nabobølger med én bølgelengdes avstand
- * summerer seg til et sammenhengende bølgetog. beta gir spissere kam og flatere dal (Stokes).
+ * summerer seg til et sammenhengende bølgetog.
+ *
+ * peak = 1 gir en ren sinus (dønning på dypt vann). Høyere peak gir en smal, høy kam og lange, flate
+ * daler, slik bølger blir på grunt vann. skew forskyver fasen så forsiden (mot land, s < 0) blir bratt
+ * og baksiden slak. Resultatet ganges med H/2.
  */
-function crestProfile(s: number, beta: number): number {
+function crestProfile(s: number, peak: number, skew: number): number {
   const win = Math.cos(HALF_PI * s);
-  const c1 = Math.cos(TWO_PI * s);
-  return win * win * (c1 + beta * (2 * c1 * c1 - 1));
+  const theta = TWO_PI * s - skew * (1 - Math.cos(TWO_PI * s));
+  const base = 0.5 + 0.5 * Math.cos(theta);
+  // Middelverdien trekkes fra så vannmengden er den samme uansett hvor spiss kammen er.
+  const mean = 1 / Math.sqrt(Math.PI * (peak + 0.25));
+  return win * win * 2 * (Math.pow(base, peak) - mean);
 }
 
 /** Den deriverte av crestProfile med hensyn på s. */
-function crestProfileSlope(s: number, beta: number): number {
+function crestProfileSlope(s: number, peak: number, skew: number): number {
   const win = Math.cos(HALF_PI * s);
-  const c1 = Math.cos(TWO_PI * s);
-  const shape = c1 + beta * (2 * c1 * c1 - 1);
-  const dShape = -TWO_PI * Math.sin(TWO_PI * s) - 2 * TWO_PI * beta * Math.sin(2 * TWO_PI * s);
+  const theta = TWO_PI * s - skew * (1 - Math.cos(TWO_PI * s));
+  const base = 0.5 + 0.5 * Math.cos(theta);
+  const mean = 1 / Math.sqrt(Math.PI * (peak + 0.25));
+  const shape = 2 * (Math.pow(base, peak) - mean);
+  const dTheta = TWO_PI * (1 - skew * Math.sin(TWO_PI * s));
+  const dShape = -peak * Math.pow(base, peak - 1) * Math.sin(theta) * dTheta;
   return -HALF_PI * Math.sin(Math.PI * s) * shape + win * win * dShape;
 }
 
 /**
  * Én dønning: en kamlinje z = crestZ(x) som vandrer inn mot land. Hvert punkt langs kammen har sin
  * egen fart, høyde og bølgelengde ut fra dybden der det er. Derfor bøyer kammen seg rundt banker
- * (refraksjon) og vokser på grunt vann (shoaling). I Fase 2 er det disse punktene som brekker.
+ * (refraksjon) og vokser på grunt vann (shoaling). Hvert punkt brekker for seg når bølgen blir for høy
+ * for dybden, så bølgen brekker gradvis bortover langs en skrå banke (peeling).
  */
 export class SwellWave {
   readonly spawn: WaveSpawn;
@@ -68,8 +79,16 @@ export class SwellWave {
   /** Helningen dz/dx på kamlinja. */
   readonly slope: Float32Array;
   readonly sharp: Float32Array;
-  /** Andelen av bølgehøyden som er igjen etter demping (Fase 2: etter bryting). */
+  /** Hvor mye forsiden er brattere enn baksiden (0 = symmetrisk). */
+  readonly skew: Float32Array;
+  /** Andelen av bølgehøyden som er igjen etter bryting. */
   readonly energy: Float32Array;
+  /** 1 der bølgen brekker akkurat nå. */
+  readonly breaking: Uint8Array;
+  /** Skum på forsiden: 0 → 1 mens leppa velter ned over fronten. */
+  readonly foam: Float32Array;
+  /** Lengden (meter) på skumteppet som ligger igjen bak kammen. */
+  readonly foamTrail: Float32Array;
 
   /** Fart og shoaling-faktor som funksjon av dybde for denne bølgens periode. */
   readonly speedTable: Float32Array;
@@ -90,6 +109,10 @@ export class SwellWave {
     this.depth = new Float32Array(sampleCount);
     this.slope = new Float32Array(sampleCount);
     this.sharp = new Float32Array(sampleCount);
+    this.skew = new Float32Array(sampleCount);
+    this.breaking = new Uint8Array(sampleCount);
+    this.foam = new Float32Array(sampleCount);
+    this.foamTrail = new Float32Array(sampleCount);
     this.energy = new Float32Array(sampleCount).fill(1);
 
     const g = CONFIG.waves.gravity;
@@ -118,7 +141,7 @@ interface Ripple {
  *
  * Modellen er tidsstyrt: update(dt) flytter dønningene innover, og sample()/sampleGrid() gir
  * vannflaten slik den er akkurat nå (this.time). Det er ingen væskesimulering – bare kamlinjer
- * som følger lineær bølgeteori over dybdekartet, pluss analytisk småkrusning.
+ * som følger lineær bølgeteori over dybdekartet og brekker punkt for punkt, pluss analytisk småkrusning.
  */
 export class WaveModel {
   time = 0;
@@ -223,19 +246,42 @@ export class WaveModel {
       const speed = wave.speedTable[t0] + (wave.speedTable[t0 + 1] - wave.speedTable[t0]) * tf;
       const shoal = wave.shoalTable[t0] + (wave.shoalTable[t0 + 1] - wave.shoalTable[t0]) * tf;
 
-      // Fase 1: ingen bryting – høyden dempes mot en andel av dybden, og det som dempes er borte for godt.
-      // Fase 2: her skal brytekriteriet H > breakRatio · dybde inn, per punkt langs kammen.
       const potential = H0 * shoal;
-      const cap = w.maxHeightToDepth * Math.max(0, rawDepth);
-      if (potential * wave.energy[i] > cap) wave.energy[i] = cap / potential;
-      const height = potential * wave.energy[i];
+      let height = potential * wave.energy[i];
+      const waterDepth = Math.max(0, rawDepth);
+
+      // Bryting: bølgen brekker der den blir for høy for dybden. Et punkt ved siden av et som allerede
+      // brekker, brekker litt lettere – slik brer brytingen seg bortover kammen. Den slutter å brekke
+      // (reformerer) når høyden har falt langt nok.
+      let breaking = wave.breaking[i];
+      const spread = wave.breaking[a] || wave.breaking[b] ? w.breakSpread : 1;
+      if (!breaking && height > w.breakRatio * spread * waterDepth) breaking = 1;
+      else if (breaking && height < w.reformRatio * waterDepth) breaking = 0;
+      wave.breaking[i] = breaking;
+
+      if (breaking && height > 0) {
+        // En brytende bølge mister energi og faller mot en stabil høyde for dybden.
+        const stable = w.stableRatio * waterDepth;
+        const decayed = stable + (height - stable) * Math.exp((-w.breakDecay * speed * dt) / depth);
+        wave.energy[i] *= decayed / height;
+        height = decayed;
+      }
+
+      // Skum: velter raskt ned over forsiden når bølgen brekker, og et teppe blir liggende igjen bak.
+      const foamRate = breaking ? w.foamRise : -w.foamFade;
+      wave.foam[i] = Math.min(1, Math.max(0, wave.foam[i] + foamRate * dt));
+      wave.foamTrail[i] = breaking
+        ? Math.min(w.foamTrailMax, wave.foamTrail[i] + speed * dt)
+        : Math.max(0, wave.foamTrail[i] - w.foamTrailFade * dt);
 
       wave.slope[i] = slope;
       wave.depth[i] = depth;
       wave.speed[i] = speed;
       wave.length[i] = speed * period;
       wave.height[i] = height;
-      wave.sharp[i] = Math.min(w.crestSharpnessMax, (w.crestSharpness * height) / depth);
+      const steepness = height / depth;
+      wave.sharp[i] = Math.min(w.crestPeakMax, 1 + w.crestPeakGain * steepness * steepness);
+      wave.skew[i] = Math.min(w.skewMax, Math.max(0, (steepness - w.skewStart) * w.skewGain));
       next[i] = Z[i] - speed * Math.sqrt(1 + slope * slope) * dt;
 
       if (height > maxHeight) maxHeight = height;
@@ -272,7 +318,8 @@ export class WaveModel {
       if (s <= -1 || s >= 1) continue;
       const H = wave.height[i] + (wave.height[i + 1] - wave.height[i]) * t;
       const beta = wave.sharp[i] + (wave.sharp[i + 1] - wave.sharp[i]) * t;
-      h += 0.5 * H * crestProfile(s, beta);
+      const skew = wave.skew[i] + (wave.skew[i + 1] - wave.skew[i]) * t;
+      h += 0.5 * H * crestProfile(s, beta, skew);
     }
     for (const r of this.ripples) {
       h += r.amplitude * Math.sin(r.kx * x + r.kz * z - r.omega * this.time + r.phase);
@@ -302,13 +349,14 @@ export class WaveModel {
       const H = wave.height[i] + (wave.height[i + 1] - wave.height[i]) * t;
       if (H < 1e-4) continue;
       const beta = wave.sharp[i] + (wave.sharp[i + 1] - wave.sharp[i]) * t;
+      const skew = wave.skew[i] + (wave.skew[i + 1] - wave.skew[i]) * t;
       const slope = wave.slope[i] + (wave.slope[i + 1] - wave.slope[i]) * t;
       const speed = wave.speed[i] + (wave.speed[i + 1] - wave.speed[i]) * t;
       const depth = Math.max(0.5, wave.depth[i] + (wave.depth[i + 1] - wave.depth[i]) * t);
       const norm = Math.sqrt(1 + slope * slope);
 
-      const eta = 0.5 * H * crestProfile(s, beta);
-      const dEta = (0.5 * H * crestProfileSlope(s, beta)) / length;
+      const eta = 0.5 * H * crestProfile(s, beta, skew);
+      const dEta = (0.5 * H * crestProfileSlope(s, beta, skew)) / length;
       h += eta;
       gx += -dEta * slope;
       gz += dEta;
@@ -342,12 +390,14 @@ export class WaveModel {
   /**
    * Dønningenes høyde i et helt rutenett (xs × zs) på én gang – den raske veien havmeshen bruker.
    * Samme formler som height(), men kamlinja interpoleres bare én gang per kolonne.
-   * Småkrusningen legges på etterpå med addRipplesToGrid().
+   * Småkrusningen legges på etterpå med addRipplesToGrid(). foamOut får skummet (0–1) i hvert punkt.
    */
-  sampleSwellGrid(xs: Float32Array, zs: Float32Array, out: Float32Array): void {
+  sampleSwellGrid(xs: Float32Array, zs: Float32Array, out: Float32Array, foamOut: Float32Array): void {
     const cols = xs.length;
     const rows = zs.length;
+    const frontLength = CONFIG.waves.foamFrontLength;
     out.fill(0);
+    foamOut.fill(0);
 
     for (const wave of this.waves) {
       const zLo = wave.zMin - wave.maxLength;
@@ -363,14 +413,35 @@ export class WaveModel {
         const k = f | 0;
         const t = f - k;
         const H = wave.height[k] + (wave.height[k + 1] - wave.height[k]) * t;
-        if (H < 1e-4) continue;
         const crest = wave.crestZ[k] + (wave.crestZ[k + 1] - wave.crestZ[k]) * t;
         const invLength = 1 / (wave.length[k] + (wave.length[k + 1] - wave.length[k]) * t);
         const beta = wave.sharp[k] + (wave.sharp[k + 1] - wave.sharp[k]) * t;
+        const skew = wave.skew[k] + (wave.skew[k + 1] - wave.skew[k]) * t;
         const amplitude = 0.5 * H;
-        for (let j = j0; j <= j1; j++) {
-          const s = (zs[j] - crest) * invLength;
-          if (s > -1 && s < 1) out[j * cols + i] += amplitude * crestProfile(s, beta);
+        if (H >= 1e-4) {
+          for (let j = j0; j <= j1; j++) {
+            const s = (zs[j] - crest) * invLength;
+            if (s > -1 && s < 1) out[j * cols + i] += amplitude * crestProfile(s, beta, skew);
+          }
+        }
+
+        // Skum: fra kammen og ned over forsiden (vokser med foam), og et teppe bakover som tynnes ut.
+        const foam = wave.foam[k] + (wave.foam[k + 1] - wave.foam[k]) * t;
+        const trail = wave.foamTrail[k] + (wave.foamTrail[k + 1] - wave.foamTrail[k]) * t;
+        if (foam > 0.01 || trail > 0.2) {
+          const front = foam * (frontLength + H * 1.5);
+          const trailStrength = Math.min(1, trail / 4);
+          for (let j = j0; j <= j1; j++) {
+            const dz = zs[j] - crest;
+            let value = 0;
+            if (dz <= 0 && dz > -front) value = foam;
+            else if (dz > 0 && dz < trail) {
+              // Tett rett bak kammen, så tynnes teppet raskt ut til spredte flak.
+              const fade = 1 - dz / trail;
+              value = trailStrength * fade * fade * 0.75;
+            }
+            if (value > foamOut[j * cols + i]) foamOut[j * cols + i] = value;
+          }
         }
       }
     }

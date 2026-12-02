@@ -62,26 +62,16 @@ export class Surfer {
   }
 
   /**
-   * Skjermrelativ styring: spaken peker dit han skal. Han dreier mot den retningen (høyst turnRate)
-   * og funksjonen returnerer hvor mye «fram» som gjenstår (0–1) når han ikke peker riktig vei ennå.
-   * Kameraet er fast (camera.yawDeg): opp på skjermen er innover i bildet, høyre er til høyre.
+   * Styring sett fra surferen selv: venstre/høyre snur ham rundt sin egen akse (turnRate), opp går
+   * framover dit han peker. Han vender seg altså ikke mot retningen man trykker.
+   * Returnerer hvor mye «fram» som er bedt om (0–1).
    */
   steer(input: InputState, turnRate: number, dt: number): number {
-    const strength = Math.min(1, Math.hypot(input.moveX, input.moveY));
-    if (strength < 0.15) {
-      this.turning = 0;
-      return 0;
-    }
-    const yaw = (CONFIG.camera.yawDeg * Math.PI) / 180;
-    const worldX = Math.sin(yaw) * input.moveY - Math.cos(yaw) * input.moveX;
-    const worldZ = Math.cos(yaw) * input.moveY + Math.sin(yaw) * input.moveX;
-    let delta = (Math.atan2(worldX, worldZ) - this.heading) % (Math.PI * 2);
-    if (delta > Math.PI) delta -= Math.PI * 2;
-    if (delta < -Math.PI) delta += Math.PI * 2;
-    const step = Math.max(-turnRate * dt, Math.min(turnRate * dt, delta));
-    this.heading += step;
-    this.turning = Math.max(-1, Math.min(1, -delta * 2));
-    return strength * Math.max(0, Math.cos(delta));
+    const turn = Math.abs(input.moveX) < 0.15 ? 0 : Math.max(-1, Math.min(1, input.moveX));
+    // heading øker mot +x, som er til venstre for ham når heading = 0 – derfor minus.
+    this.heading -= turn * turnRate * dt;
+    this.turning = turn;
+    return Math.max(0, Math.min(1, input.moveY));
   }
 
   update(dt: number, input: InputState): void {

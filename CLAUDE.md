@@ -23,8 +23,9 @@ Stilen er 3D rendret som fin pixel art (t3ssel8r-inspirert).
 
 - x langs stranden, z ut fra land (z = 0 ved vannkanten, +z utover havet), y opp. Meter og sekunder.
 - Middelvannstand er y = 0. Dybdekartet gir bunnhøyde (negativ under vann).
-- `heading` 0 = mot +z, økende mot +x. Kameraet er fast og ser langs stranden mot +x (`camera.yawDeg`):
-  havet (+z) er til høyre på skjermen, land til venstre. Styringen er skjermrelativ.
+- `heading` 0 = mot +z, økende mot +x. Kameraet står skrått bak surferen (5 m opp, 20 m unna) og ser i en
+  fast retning ut mot havet (`camera.yawDeg`); det siger mykt etter surferen (`camera.followRate`).
+- Styringen er sett fra surferen: venstre/høyre snur ham rundt sin egen akse, opp går/padler framover.
 - Sett fra surferen med ansiktet mot land er +x til høyre, så en bølge som peeler mot +x er en «høyre».
 
 ## Arkitektur
@@ -35,7 +36,7 @@ src/
   Game.ts, main.ts     spilløkka: input → verden → surfer → kamera → tegn → HUD
   render/
     PixelRenderer.ts   lavoppløselig mål (farge + normal/maske + dybde) → omriss, Bayer-dithering, palett
-    CameraRig.ts       fast perspektivkamera fra siden (horisont i bildet), snappet til pikselrutenettet
+    CameraRig.ts       perspektivkamera skrått bak surferen, fast retning, myk følging, snappet til pikselrutenettet
     shading.ts         felles uniformer og GLSL (toon-lys, tåke, støy, MRT-utdata), createToonMaterial
     palette.ts         paletten (32 farger) og navngitte grunnfarger
   world/
@@ -62,19 +63,25 @@ src/
   hvert punkt langs kammen. `update(dt)` flytter kammen langs sin normal med lokal bølgefart, så den
   bøyer seg rundt banker (refraksjon) og vokser på grunt vann (shoaling).
 - Modellen er tidsstyrt: `update(dt)` først, deretter gir `sample(x, z)` høyde, normal og strøm «nå».
-- Fase 1 har ingen bryting: høyden dempes mot `waves.maxHeightToDepth × dybde` i `stepWave()`. Det er der
-  brytekriteriet (`waves.breakRatio`) skal inn i Fase 2, per punkt langs kammen (gir peeling/closeout).
+- Formen på tvers av kammen er `crestProfile(s, peak, skew)`: smal, høy kam og bratt forside når bølgen
+  blir høy for dybden (`waves.crestPeak*`, `waves.skew*`).
+- Bryting skjer per punkt langs kammen i `stepWave()`: starter ved H > `waves.breakRatio` × dybde (lettere
+  ved siden av et punkt som alt brekker, `breakSpread`), høyden faller mot `stableRatio` × dybde og bølgen
+  reformerer under `reformRatio` × dybde. Derfor peeler bølgen langs skrå banker og closer ut langs rette.
+- Skum er data i modellen (`foam` foran kammen, `foamTrail` bak) og sendes til havmeshen som `aFoam`.
+- Hovedbanken i `spots.ts` er A-formet: toppunktet ytterst, armene skrår inn mot land (negativ helning),
+  med en grunn hylle innenfor (`shoreWidth`) så bølgen fortsetter å brekke.
 - Havmeshen og surferfysikken bruker samme formler (`crestProfile`). Ikke dupliser bølgematte i shadere.
 
 ### Rendering
 
-- Bildet rendres i ca. 480×270 (`render.targetPixels`) og skaleres opp av nettleseren med et helt antall
+- Bildet rendres i ca. 640×360 (`render.targetPixels`) og skaleres opp av nettleseren med et helt antall
   skjermpiksler per piksel (`image-rendering: pixelated`).
 - Alle materialer er egne ShaderMaterial (GLSL3) som skriver farge + normal/omrissmaske via `writeOutput`.
   Maske: 0 = ingen omriss (vann), 0,5 = dybdekanter (terreng), 1 = dybde- og normalkanter (figurer).
 - Farger er rene sRGB-verdier hele veien (`ColorManagement` er av); paletten i `palette.ts` er fasit.
-- Kameraet ser bølgene i profil, så høyden synes direkte. I tillegg lyssetter vannshaderen helningen i
-  trinn (`ocean.reliefGain`) og tegner en lys linje på toppene (`ocean.crestLineWidth`).
+- Vannshaderen lyssetter helningen i trinn (`ocean.reliefGain`) så forsiden blir en mørk vegg, tegner en
+  lys linje på toppene (`ocean.crestLineWidth`) og tegner skummet fra `aFoam` med støy og skygge i trinn.
 - Mot pixel crawl: `CameraRig` snapper kameraet til pikselrutenettet og `PixelRenderer` forskyver det
   ferdige lerretet med resten (under én piksel).
 
@@ -89,7 +96,8 @@ src/
 
 - **Fase 1 (ferdig):** oppsett, pixel-pipeline, strand/hav, rolige dønninger med sett-struktur, gå og padle,
   tastatur + touch, HUD.
-- **Fase 2:** bølgesystem med sett, shoaling, breakpoint, peeling vs. closeout, leppe og skumvegg.
+- **Fase 2 (påbegynt):** sett, shoaling, breakpoint, peeling og skum er inne. Gjenstår: leppe som kaster,
+  og at skumveggen påvirker surferen.
 - **Fase 3:** duck dive, skumvegger som skyver deg, wipeouts og ferdighetsnivå.
 - **Fase 4:** ta bølgen, pop-up-timing og riding med svinging på bølgeflaten.
 - **Fase 5:** finpuss: barrel/rør, spray, lyd, flere spotter, menyer.
@@ -97,6 +105,6 @@ src/
 ## Kjent / ikke gjort
 
 - Handlingsknappen (mellomrom / knapp nede til høyre) leses, men gjør ingenting før Fase 3.
-- Kameraet har vært bak surferen og rett ovenfra; valget nå er 3D fra siden med fast retning.
+- Kameraet har vært rett ovenfra og rett fra siden; valget nå er skrått bak surferen med fast retning.
   Toon-lyset kommer fra en annen retning enn den synlige sola (`light.*`) så figuren ikke blir en silhuett.
 - Refraksjon påvirker ikke bølgehøyden (ingen fokusering av energi), bare retningen på kammen.

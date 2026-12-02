@@ -7,13 +7,13 @@
  */
 export const CONFIG = {
   render: {
-    /** Omtrent antall lavoppløselige piksler (480×270). Bredde/høyde følger skjermformatet. */
-    targetPixels: 480 * 270,
+    /** Omtrent antall lavoppløselige piksler (640×360). Bredde/høyde følger skjermformatet. */
+    targetPixels: 640 * 360,
     fovYDeg: 40,
     near: 0.5,
     far: 4000,
     /** Styrken på Bayer-ditheringen før palettkvantisering (0–1 i fargerom). */
-    ditherStrength: 0.055,
+    ditherStrength: 0.04,
     outline: {
       /** Hvor mye mørkere omrisset er enn pikselens egen farge. */
       darken: 0.5,
@@ -27,13 +27,13 @@ export const CONFIG = {
 
   light: {
     /** Sola slik den vises på himmelen (og glitrer i vannet). 0° asimut = rett ut mot havet (+z), positiv mot +x. */
-    sunAzimuthDeg: 72,
+    sunAzimuthDeg: 16,
     sunElevationDeg: 9,
     /**
      * Retningen toon-lyset kommer fra. Det står høyere og mer fra siden enn den synlige sola,
      * så figuren ikke blir en mørk silhuett når kameraet ser ut mot havet.
      */
-    lightAzimuthDeg: -35,
+    lightAzimuthDeg: 160,
     lightElevationDeg: 42,
     /** Lysnivåene i toon-lyset, fra skygge til fullt sollys. */
     bands: [
@@ -70,22 +70,22 @@ export const CONFIG = {
 
   ocean: {
     /** Antall ruter fra sentrum og ut til kanten av havmeshen (meshen er (2n+1)² punkter). */
-    halfCells: 60,
+    halfCells: 90,
     /** Rutestørrelse innerst, nær surferen. */
-    innerSpacing: 1.1,
+    innerSpacing: 0.9,
     /** Avstand fra sentrum til ytterkanten av meshen. */
-    extent: 1600,
+    extent: 1300,
     /** Hvor raskt rutene vokser utover (høyere = mer detalj nær sentrum). */
-    stretchPower: 3.2,
+    stretchPower: 3.4,
     /** Småkrusning tones ut mellom disse avstandene fra meshsenteret. */
     rippleFadeStart: 25,
     rippleFadeEnd: 110,
     /** Hvor mye helningen på vannflaten overdrives i lyssettingen, så slake dønninger synes. */
-    slopeGain: 7,
+    slopeGain: 3,
     /** Hvor kraftig lys/mørk-kontrasten mellom for- og bakside av bølgene er. */
-    reliefGain: 22,
+    reliefGain: 7,
     /** Hvor slak flaten må være (helning) for å regnes som toppen av en dønning. */
-    crestLineWidth: 0.008,
+    crestLineWidth: 0.02,
   },
 
   waves: {
@@ -96,15 +96,30 @@ export const CONFIG = {
     crestXMax: 900,
     /** Der nye dønninger oppstår, langt ute i tåka. */
     spawnZ: 1000,
-    /**
-     * Fase 1: bølgene brekker ikke. Høyden dempes i stedet mykt mot denne andelen av dybden.
-     * Fase 2 erstatter dette med ekte bryting ved H > breakRatio × dybde.
-     */
-    maxHeightToDepth: 0.55,
+    /** Bølgen brekker der H > breakRatio × dybde. */
     breakRatio: 0.78,
-    /** Hvor spiss kammen blir (andre harmoniske) når bølgen er høy i forhold til dybden. */
-    crestSharpness: 0.55,
-    crestSharpnessMax: 0.28,
+    /** Et punkt ved siden av et som brekker, brekker ved denne andelen av grensen (brytingen brer seg bortover). */
+    breakSpread: 0.9,
+    /** En brytende bølge faller mot stableRatio × dybde, og slutter å brekke under reformRatio × dybde. */
+    stableRatio: 0.5,
+    reformRatio: 0.4,
+    /** Hvor fort en brytende bølge mister høyde (per dybde tilbakelagt). */
+    breakDecay: 0.06,
+    /** Hvor raskt skummet velter ned over forsiden (per sekund), og hvor raskt det forsvinner igjen. */
+    foamRise: 1.6,
+    foamFade: 0.7,
+    /** Hvor langt ned på forsiden skummet rekker (meter, pluss litt per meter bølgehøyde). */
+    foamFrontLength: 2.2,
+    /** Skumteppet bak kammen: største lengde (meter) og hvor fort det krymper etter brytingen (m/s). */
+    foamTrailMax: 22,
+    foamTrailFade: 3.5,
+    /** Hvor smal og spiss kammen blir når bølgen er høy for dybden: peak = 1 + gain × (H/dybde)². */
+    crestPeakGain: 16,
+    crestPeakMax: 10,
+    /** Forsiden blir brattere enn baksiden når H/dybde passerer skewStart. */
+    skewStart: 0.1,
+    skewGain: 2.2,
+    skewMax: 0.85,
     /** Litt utjevning av kamlinja per sekund, holder refraksjonen stabil. */
     crestSmoothing: 0.4,
     /** Minste dybde som brukes i bølgefart og strøm. */
@@ -123,16 +138,16 @@ export const CONFIG = {
     setSizeMin: 3,
     setSizeMax: 6,
     /** Dypvannshøyde (kam til dal) på den største bølgen i et sett. */
-    setHeightMin: 0.55,
-    setHeightMax: 0.95,
+    setHeightMin: 1.2,
+    setHeightMax: 1.6,
     /** Tilfeldig variasjon mellom bølgene i et sett. */
     heightJitter: 0.15,
     /** Rolig periode mellom settene. */
-    lullMin: 25,
-    lullMax: 55,
+    lullMin: 20,
+    lullMax: 40,
     /** Småbølgene i de rolige periodene, som andel av setthøyden. */
-    lullHeightMin: 0.18,
-    lullHeightMax: 0.34,
+    lullHeightMin: 0.35,
+    lullHeightMax: 0.6,
   },
 
   /** Småkrusning oppå dønningen. */
@@ -145,7 +160,7 @@ export const CONFIG = {
   surfer: {
     walkSpeed: 2.6,
     walkAccel: 10,
-    walkTurnRate: 7,
+    walkTurnRate: 3.2,
     /** Hvor mye vading bremser (1 = ingen brems) ved full vadedybde. */
     wadeSlowdown: 0.45,
     /** Dybde der han legger seg på brettet, og der han reiser seg igjen. */
@@ -178,16 +193,17 @@ export const CONFIG = {
 
   camera: {
     /**
-     * Fast kameraretning. yawDeg 90 = kameraet ser langs stranden (mot +x), med havet til høyre.
-     * pitchDeg er helningen nedover; lav verdi gir horisont i bildet.
+     * Fast kameraretning: 0 = rett ut mot havet (+z), positiv mot +x. Kameraet står da skrått bak og
+     * til høyre for en surfer som ser utover.
      */
-    yawDeg: 90,
-    pitchDeg: 7,
-    /** Avstand fra kameraet til surferen for de to zoom-nivåene. */
-    distances: [11, 20] as number[],
+    yawDeg: 32,
+    /** Kameraets høyde over surferen, og avstanden til ham, for de to zoom-nivåene. */
+    heights: [5, 8] as number[],
+    distances: [20, 32] as number[],
     targetHeight: 1.0,
-    followRate: 6,
-    zoomRate: 4,
+    /** Hvor raskt kameraet henter inn surferen. Lavt tall = det siger rolig etter. */
+    followRate: 1.3,
+    zoomRate: 3,
   },
 };
 

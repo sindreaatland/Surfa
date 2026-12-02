@@ -4,9 +4,9 @@ import { CONFIG } from '../config';
 const deg = Math.PI / 180;
 
 /**
- * Kameraet ser surferen fra siden, langs stranden, i perspektiv: havet til høyre, land til venstre og
- * horisonten i bildet, så bølgenes faktiske høyde synes i profil. Retningen er FAST – kameraet følger
- * surferen mykt ved å flytte seg, det roterer aldri.
+ * Kameraet står skrått bak surferen – noen meter over bakken og et godt stykke unna – og ser i en FAST
+ * retning. Det følger ikke surferen 1:1: det siger rolig etter (lav followRate), så surferen kan bevege
+ * seg litt rundt i bildet før kameraet henter ham inn.
  *
  * Mot «pixel crawl»: posisjonen snappes til pikselrutenettet i surferens avstand (i kameraets eget plan).
  * Det som da mangler på den myke bevegelsen (under én piksel) legges i shiftX/shiftY, som PixelRenderer
@@ -19,6 +19,7 @@ export class CameraRig {
   shiftY = 0;
 
   private readonly target = new THREE.Vector3();
+  private height = CONFIG.camera.heights[0];
   private distance = CONFIG.camera.distances[0];
   private zoomIndex = 0;
 
@@ -28,13 +29,7 @@ export class CameraRig {
   private readonly position = new THREE.Vector3();
 
   constructor() {
-    const c = CONFIG.camera;
     this.camera.rotation.order = 'YXZ';
-    this.camera.rotation.set(-c.pitchDeg * deg, c.yawDeg * deg + Math.PI, 0);
-    this.camera.updateMatrixWorld();
-    this.right.setFromMatrixColumn(this.camera.matrixWorld, 0);
-    this.up.setFromMatrixColumn(this.camera.matrixWorld, 1);
-    this.forward.setFromMatrixColumn(this.camera.matrixWorld, 2).negate();
   }
 
   /** Bytter mellom nært og utzoomet kamera. */
@@ -58,7 +53,17 @@ export class CameraRig {
     this.target.x += (focus.x - this.target.x) * follow;
     this.target.y += (focus.y + c.targetHeight - this.target.y) * follow;
     this.target.z += (focus.z - this.target.z) * follow;
-    this.distance += (c.distances[this.zoomIndex] - this.distance) * (1 - Math.exp(-c.zoomRate * dt));
+    const zoom = 1 - Math.exp(-c.zoomRate * dt);
+    this.distance += (c.distances[this.zoomIndex] - this.distance) * zoom;
+    this.height += (c.heights[this.zoomIndex] - this.height) * zoom;
+
+    // Helningen følger av høyde og avstand; den endres bare mens man zoomer.
+    const pitch = Math.asin(Math.min(0.9, this.height / this.distance));
+    this.camera.rotation.set(-pitch, c.yawDeg * deg + Math.PI, 0);
+    this.camera.updateMatrixWorld();
+    this.right.setFromMatrixColumn(this.camera.matrixWorld, 0);
+    this.up.setFromMatrixColumn(this.camera.matrixWorld, 1);
+    this.forward.setFromMatrixColumn(this.camera.matrixWorld, 2).negate();
 
     this.position.copy(this.target).addScaledVector(this.forward, -this.distance);
 

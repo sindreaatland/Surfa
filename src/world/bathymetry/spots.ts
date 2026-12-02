@@ -8,8 +8,9 @@
 
 /**
  * En banke (sandbanke eller rev) som løfter bunnen, eller en renne hvis height er negativ.
- * Banken er formet som en rygg med toppunkt i (x, z) og to armer som kan skrå utover havet.
- * Skrå armer gjør at bølgen brekker gradvis bortover (peeling) i Fase 2; rette armer gir closeout.
+ * Banken er formet som en rygg med toppunkt i (x, z) og to armer som kan skrå innover eller utover.
+ * Armer som skrår inn mot land (negativ helning) gir en A-formet banke: bølgen treffer toppunktet først
+ * og brekker så gradvis bortover langs armene (peeling). Rette armer gir closeout.
  */
 export interface BarDef {
   /** Toppunktets plassering langs stranden. */
@@ -20,9 +21,11 @@ export interface BarDef {
   height: number;
   /** Bredde på tvers av stranden (inn–ut). */
   width: number;
+  /** Bredde på landsiden av ryggen. Stor verdi gir en grunn hylle innenfor, så bølgen fortsetter å brekke. */
+  shoreWidth?: number;
   /** Utstrekning langs stranden. */
   length: number;
-  /** Hvor mye armen mot +x skrår utover per meter langs stranden (0 = rett). */
+  /** Hvor mye armen mot +x skrår utover per meter langs stranden (0 = rett, negativ = innover). */
   slopeTowardPosX: number;
   /** Tilsvarende for armen mot −x. */
   slopeTowardNegX: number;
@@ -55,12 +58,21 @@ export const HOME_BEACH: SpotDef = {
   beachWidth: 34,
   duneHeight: 3.2,
   hillHeight: 55,
-  profileScale: 0.12,
+  profileScale: 0.165,
   profileOffset: 10,
   maxDepth: 18,
   bars: [
-    // Hovedbanken: topp rett utenfor startpunktet, armene skrår utover så bølgen kan peele begge veier.
-    { x: 20, z: 105, height: 1.0, width: 26, length: 130, slopeTowardPosX: 0.22, slopeTowardNegX: 0.32 },
+    // Hovedbanken: toppunktet ligger ytterst og armene skrår inn mot land, så bølgen peeler begge veier.
+    {
+      x: 20,
+      z: 125,
+      height: 2.1,
+      width: 22,
+      shoreWidth: 70,
+      length: 150,
+      slopeTowardPosX: -0.65,
+      slopeTowardNegX: -0.8,
+    },
     // Renne der det er lettere å padle ut.
     { x: -170, z: 95, height: -0.7, width: 40, length: 45, slopeTowardPosX: 0, slopeTowardNegX: 0 },
     // En mindre banke lenger bort langs stranden.

@@ -1,0 +1,46 @@
+import * as THREE from 'three';
+import { sharedUniforms } from '../render/shading';
+import { Bathymetry } from './bathymetry/Bathymetry';
+import type { SpotDef } from './bathymetry/spots';
+import { OceanMesh } from './ocean/OceanMesh';
+import { WaveModel } from './ocean/WaveModel';
+import { Terrain } from './Terrain';
+
+/** Hele surfespotten: dybdekart, bølgemodell og det som tegnes (strand og hav). */
+export class World {
+  readonly scene = new THREE.Scene();
+  readonly bathymetry: Bathymetry;
+  readonly waves: WaveModel;
+
+  private readonly ocean: OceanMesh;
+
+  constructor(spot: SpotDef) {
+    this.bathymetry = new Bathymetry(spot);
+    this.waves = new WaveModel(this.bathymetry);
+    this.waves.prewarm();
+
+    this.ocean = new OceanMesh(this.waves, this.bathymetry);
+    this.scene.add(new Terrain(this.bathymetry).mesh, this.ocean.mesh);
+  }
+
+  /** Vanndybden i (x, z) akkurat nå, med bølger. Negativ på tørt land. */
+  waterDepth(x: number, z: number): number {
+    return this.waves.height(x, z) - this.bathymetry.height(x, z);
+  }
+
+  /** Høyeste av vannflate og bakke i (x, z). */
+  surfaceHeight(x: number, z: number): number {
+    return Math.max(this.waves.height(x, z), this.bathymetry.height(x, z));
+  }
+
+  /** Flytter bølgene fram i tid. */
+  update(dt: number): void {
+    this.waves.update(dt);
+    sharedUniforms.uTime.value = this.waves.time;
+  }
+
+  /** Oppdaterer det som tegnes, sentrert rundt focus (surferen). Kalles rett før rendering. */
+  updateVisuals(focus: THREE.Vector3): void {
+    this.ocean.update(focus.x, focus.z);
+  }
+}

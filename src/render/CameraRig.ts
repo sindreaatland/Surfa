@@ -65,12 +65,14 @@ export class CameraRig {
     this.up.setFromMatrixColumn(this.camera.matrixWorld, 1);
     this.forward.setFromMatrixColumn(this.camera.matrixWorld, 2).negate();
 
+    // Halve bildebredden per meter avstand, så plasseringen følger vindusbredden.
+    const halfWidth = Math.tan((this.camera.fov * deg) / 2) * this.camera.aspect;
     // Kameraet flyttes til høyre, så surferen havner i venstre del av bildet med bølgen foran seg.
     this.position
       .copy(this.target)
       .addScaledVector(this.forward, -this.distance)
       .setY(this.target.y - CONFIG.camera.targetHeight + this.height)
-      .addScaledVector(this.right, c.sideOffset * this.distance);
+      .addScaledVector(this.right, c.sideOffset * this.distance * halfWidth);
 
     // Snapp posisjonen til pikselrutenettet i surferens avstand.
     const pixelSize = this.distance / focalPixels;

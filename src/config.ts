@@ -210,7 +210,7 @@ export const CONFIG = {
     targetHeight: 1.0,
     /** Kameraet tipper aldri mer ned enn dette, så horisonten blir stående i bildet. */
     maxPitchDeg: 15,
-    /** Hvor langt til venstre for midten surferen står i bildet, som andel av avstanden til ham. */
+    /** Hvor langt til venstre for midten surferen står: 0 = midt i bildet, 1 = helt i venstre kant. */
     sideOffset: 0.3,
     /** Hvor raskt kameraet henter inn surferen. Lavt tall = det siger rolig etter. */
     followRate: 1.3,

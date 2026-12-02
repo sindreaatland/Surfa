@@ -4,9 +4,10 @@ import { Bathymetry } from './bathymetry/Bathymetry';
 import type { SpotDef } from './bathymetry/spots';
 import { OceanMesh } from './ocean/OceanMesh';
 import { WaveModel } from './ocean/WaveModel';
+import { Sky } from './Sky';
 import { Terrain } from './Terrain';
 
-/** Hele surfespotten: dybdekart, bølgemodell og det som tegnes (strand og hav). */
+/** Hele surfespotten: dybdekart, bølgemodell og det som tegnes (strand, hav, himmel). */
 export class World {
   readonly scene = new THREE.Scene();
   readonly bathymetry: Bathymetry;
@@ -20,7 +21,7 @@ export class World {
     this.waves.prewarm();
 
     this.ocean = new OceanMesh(this.waves, this.bathymetry);
-    this.scene.add(new Terrain(this.bathymetry).mesh, this.ocean.mesh);
+    this.scene.add(new Sky().mesh, new Terrain(this.bathymetry).mesh, this.ocean.mesh);
   }
 
   /** Vanndybden i (x, z) akkurat nå, med bølger. Negativ på tørt land. */

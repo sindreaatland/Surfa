@@ -47,7 +47,7 @@ void main() {
   vec3 n = normalize(vNormal);
   // Dønninger er slake (noen få grader). Helningen overdrives i lyssettingen så de tegner seg tydelig.
   vec3 steep = normalize(vec3(n.x * uSlopeGain, n.y, n.z * uSlopeGain));
-  vec3 view = uViewDir;
+  vec3 view = normalize(cameraPosition - vWorldPos);
 
   vec2 seabedUv = (vWorldPos.xz - uSeabedRect.xy) * uSeabedRect.zw;
   float depth = vWorldPos.y - texture(tSeabed, seabedUv).r;
@@ -59,7 +59,7 @@ void main() {
   body = mix(body, uTeal, smoothstep(0.95, 1.9, depth));
   body = mix(body, uMid, smoothstep(1.8, 3.4, depth));
   body = mix(body, uDeep, smoothstep(3.2, 6.5, depth));
-  // Relieff sett ovenfra: siden av bølgen som vender inn mot land (ned på skjermen) er mørk,
+  // Relieff: siden av bølgen som vender inn mot land er mørk,
   // baksiden lys, i tydelige trinn. Toppene er lysere og dalene mørkere.
   // Bare dønningen teller her, ellers drukner de lange linjene i småkrusning.
   float face = clamp(vSwellSlope * uReliefGain, -1.0, 1.0);
@@ -70,7 +70,7 @@ void main() {
   // Litt speiling av himmelen på flatene som vender bort.
   float cosView = max(dot(steep, view), 0.0);
   float fresnel = pow(1.0 - cosView, 4.0);
-  vec3 color = mix(body, skyGradient(0.3), fresnel * 0.5);
+  vec3 color = mix(body, skyGradient(0.3), fresnel * 0.28);
 
   // En lys stripe langs toppen av hver dønning (der helningen snur).
   float crest = step(abs(vSwellSlope), uCrestWidth) * smoothstep(0.08, 0.16, vWorldPos.y);
@@ -80,7 +80,7 @@ void main() {
   float sparkle = hash21(floor(gl_FragCoord.xy) + floor(uTime * 5.0) * 17.0);
   vec3 facet = normalize(mix(n, steep, 0.45) + vec3(sparkle - 0.5, 0.0, fract(sparkle * 7.0) - 0.5) * 0.1);
   float glint = dot(reflect(-view, facet), uSunVisualDir);
-  color = mix(color, vec3(1.0), step(0.994, glint) * step(0.55, fract(sparkle * 13.0)));
+  color = mix(color, vec3(1.0), step(0.9985, glint) * step(0.72, fract(sparkle * 13.0)));
 
   // Skum langs strandkanten: en kant helt innerst og tynne linjer som driver innover.
   float wobble = valueNoise(vec2(vWorldPos.x * 0.35, uTime * 0.25));

@@ -38,9 +38,6 @@ export const sharedUniforms = {
   uFogColor: { value: new THREE.Color(COLORS.haze) },
   uFogDensity: { value: CONFIG.fog.density },
   uTime: { value: 0 },
-  /** Punktet kameraet ser på, og retningen fra scenen mot kameraet (lik for alle piksler). */
-  uViewCenter: { value: new THREE.Vector3() },
-  uViewDir: { value: new THREE.Vector3(0, 1, 0) },
   /** Surferens posisjon, brukt til en enkel skygge på sand og vann. */
   uShadowPos: { value: new THREE.Vector3() },
   uShadowRadius: { value: 0.6 },
@@ -70,8 +67,6 @@ uniform vec3 uFogColor;
 uniform float uFogDensity;
 uniform float uTime;
 uniform vec3 uShadowPos;
-uniform vec3 uViewCenter;
-uniform vec3 uViewDir;
 uniform float uShadowRadius;
 
 // Toon-lys: n·l deles i fire trinn i stedet for en jevn overgang.
@@ -100,9 +95,8 @@ float fogFactor(float dist) {
   return 1.0 - exp(-f * f);
 }
 
-// Kameraet er ortografisk, så «avstand» måles langs bakken fra midten av bildet (uViewCenter).
 vec3 applyFog(vec3 color, vec3 worldPos) {
-  return mix(color, uFogColor, fogFactor(distance(worldPos.xz, uViewCenter.xz)));
+  return mix(color, uFogColor, fogFactor(distance(worldPos, cameraPosition)));
 }
 
 // Rund skygge under surferen, forskjøvet bort fra sola.

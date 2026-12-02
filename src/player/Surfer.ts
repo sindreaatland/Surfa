@@ -64,7 +64,7 @@ export class Surfer {
   /**
    * Skjermrelativ styring: spaken peker dit han skal. Han dreier mot den retningen (høyst turnRate)
    * og funksjonen returnerer hvor mye «fram» som gjenstår (0–1) når han ikke peker riktig vei ennå.
-   * Kameraet er fast: opp på skjermen er +z, høyre er −x.
+   * Kameraet er fast (camera.yawDeg): opp på skjermen er innover i bildet, høyre er til høyre.
    */
   steer(input: InputState, turnRate: number, dt: number): number {
     const strength = Math.min(1, Math.hypot(input.moveX, input.moveY));
@@ -72,7 +72,10 @@ export class Surfer {
       this.turning = 0;
       return 0;
     }
-    let delta = (Math.atan2(-input.moveX, input.moveY) - this.heading) % (Math.PI * 2);
+    const yaw = (CONFIG.camera.yawDeg * Math.PI) / 180;
+    const worldX = Math.sin(yaw) * input.moveY - Math.cos(yaw) * input.moveX;
+    const worldZ = Math.cos(yaw) * input.moveY + Math.sin(yaw) * input.moveX;
+    let delta = (Math.atan2(worldX, worldZ) - this.heading) % (Math.PI * 2);
     if (delta > Math.PI) delta -= Math.PI * 2;
     if (delta < -Math.PI) delta += Math.PI * 2;
     const step = Math.max(-turnRate * dt, Math.min(turnRate * dt, delta));

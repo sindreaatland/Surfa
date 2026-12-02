@@ -4,23 +4,22 @@ import { CONFIG } from '../config';
 const deg = Math.PI / 180;
 
 /**
- * Kameraet ser på skrå ovenfra i en FAST vinkel (ortografisk, ingen perspektiv) og følger surferen
- * mykt ved å flytte seg – det roterer aldri. Opp på skjermen er ut mot havet (+z).
+ * Kameraet ser surferen fra siden, langs stranden, i perspektiv: havet til høyre, land til venstre og
+ * horisonten i bildet, så bølgenes faktiske høyde synes i profil. Retningen er FAST – kameraet følger
+ * surferen mykt ved å flytte seg, det roterer aldri.
  *
- * Mot «pixel crawl»: posisjonen snappes til pikselrutenettet i kameraets eget plan. Det som da mangler
- * på den myke bevegelsen (under én piksel) legges i shiftX/shiftY, som PixelRenderer bruker til å
- * forskyve det ferdige bildet.
+ * Mot «pixel crawl»: posisjonen snappes til pikselrutenettet i surferens avstand (i kameraets eget plan).
+ * Det som da mangler på den myke bevegelsen (under én piksel) legges i shiftX/shiftY, som PixelRenderer
+ * bruker til å forskyve det ferdige bildet.
  */
 export class CameraRig {
-  readonly camera = new THREE.OrthographicCamera();
+  readonly camera = new THREE.PerspectiveCamera();
   /** Brøkdel av en lavoppløselig piksel bildet skal forskyves (x mot høyre, y opp). */
   shiftX = 0;
   shiftY = 0;
-  /** Hvor mange meter én lavoppløselig piksel dekker akkurat nå. */
-  pixelSize = 0.1;
 
   private readonly target = new THREE.Vector3();
-  private viewHeight = CONFIG.camera.viewHeights[0];
+  private distance = CONFIG.camera.distances[0];
   private zoomIndex = 0;
 
   private readonly forward = new THREE.Vector3();
@@ -32,8 +31,6 @@ export class CameraRig {
     const c = CONFIG.camera;
     this.camera.rotation.order = 'YXZ';
     this.camera.rotation.set(-c.pitchDeg * deg, c.yawDeg * deg + Math.PI, 0);
-    this.camera.near = CONFIG.render.near;
-    this.camera.far = CONFIG.render.far;
     this.camera.updateMatrixWorld();
     this.right.setFromMatrixColumn(this.camera.matrixWorld, 0);
     this.up.setFromMatrixColumn(this.camera.matrixWorld, 1);
@@ -42,7 +39,7 @@ export class CameraRig {
 
   /** Bytter mellom nært og utzoomet kamera. */
   toggleZoom(): void {
-    this.zoomIndex = (this.zoomIndex + 1) % CONFIG.camera.viewHeights.length;
+    this.zoomIndex = (this.zoomIndex + 1) % CONFIG.camera.distances.length;
   }
 
   /** Setter kameraet rett på plass uten myk overgang (ved oppstart). */
@@ -53,27 +50,20 @@ export class CameraRig {
 
   /**
    * @param focus surferens posisjon
-   * @param pixelHeight høyden på det synlige bildet i lavoppløselige piksler
-   * @param bufferWidth, bufferHeight størrelsen på det som faktisk rendres (med kant)
+   * @param focalPixels brennvidden i lavoppløselige piksler (fra PixelRenderer)
    */
-  update(dt: number, focus: THREE.Vector3, pixelHeight: number, bufferWidth: number, bufferHeight: number): void {
+  update(dt: number, focus: THREE.Vector3, focalPixels: number): void {
     const c = CONFIG.camera;
     const follow = 1 - Math.exp(-c.followRate * dt);
     this.target.x += (focus.x - this.target.x) * follow;
     this.target.y += (focus.y + c.targetHeight - this.target.y) * follow;
     this.target.z += (focus.z - this.target.z) * follow;
-    this.viewHeight += (c.viewHeights[this.zoomIndex] - this.viewHeight) * (1 - Math.exp(-c.zoomRate * dt));
+    this.distance += (c.distances[this.zoomIndex] - this.distance) * (1 - Math.exp(-c.zoomRate * dt));
 
-    const pixelSize = this.viewHeight / pixelHeight;
-    this.pixelSize = pixelSize;
-    this.camera.left = (-bufferWidth / 2) * pixelSize;
-    this.camera.right = (bufferWidth / 2) * pixelSize;
-    this.camera.top = (bufferHeight / 2) * pixelSize;
-    this.camera.bottom = (-bufferHeight / 2) * pixelSize;
-    this.camera.updateProjectionMatrix();
+    this.position.copy(this.target).addScaledVector(this.forward, -this.distance);
 
-    // Snapp posisjonen til pikselrutenettet (i kameraets eget plan).
-    this.position.copy(this.target).addScaledVector(this.forward, -c.distance);
+    // Snapp posisjonen til pikselrutenettet i surferens avstand.
+    const pixelSize = this.distance / focalPixels;
     const alongRight = this.position.dot(this.right);
     const alongUp = this.position.dot(this.up);
     const snappedRight = Math.round(alongRight / pixelSize) * pixelSize;

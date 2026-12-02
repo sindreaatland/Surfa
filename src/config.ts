@@ -9,8 +9,9 @@ export const CONFIG = {
   render: {
     /** Omtrent antall lavoppløselige piksler (480×270). Bredde/høyde følger skjermformatet. */
     targetPixels: 480 * 270,
-    near: 1,
-    far: 600,
+    fovYDeg: 40,
+    near: 0.5,
+    far: 4000,
     /** Styrken på Bayer-ditheringen før palettkvantisering (0–1 i fargerom). */
     ditherStrength: 0.055,
     outline: {
@@ -18,21 +19,21 @@ export const CONFIG = {
       darken: 0.5,
       /** Hvor mye lysere innvendige kanter (normalkanter) blir. */
       highlight: 1.22,
-      /** Dybdeforskjell (meter) som regnes som en kant. */
-      depthThreshold: 0.22,
+      /** Relativ dybdeforskjell som regnes som en kant. */
+      depthThreshold: 0.03,
       normalThreshold: 0.45,
     },
   },
 
   light: {
     /** Sola slik den vises på himmelen (og glitrer i vannet). 0° asimut = rett ut mot havet (+z), positiv mot +x. */
-    sunAzimuthDeg: 20,
+    sunAzimuthDeg: 72,
     sunElevationDeg: 9,
     /**
      * Retningen toon-lyset kommer fra. Det står høyere og mer fra siden enn den synlige sola,
      * så figuren ikke blir en mørk silhuett når kameraet ser ut mot havet.
      */
-    lightAzimuthDeg: 105,
+    lightAzimuthDeg: -35,
     lightElevationDeg: 42,
     /** Lysnivåene i toon-lyset, fra skygge til fullt sollys. */
     bands: [
@@ -176,14 +177,15 @@ export const CONFIG = {
   },
 
   camera: {
-    /** Fast kameravinkel: helning nedover, og dreining (0 = opp på skjermen er rett ut mot havet). */
-    pitchDeg: 36,
-    yawDeg: 0,
-    /** Hvor mange meter av verden bildet dekker i høyden, for de to zoom-nivåene. */
-    viewHeights: [20, 38] as number[],
-    /** Avstand fra surferen til kameraet (uten betydning for utsnittet, bare for dybdebufferet). */
-    distance: 200,
-    targetHeight: 0.6,
+    /**
+     * Fast kameraretning. yawDeg 90 = kameraet ser langs stranden (mot +x), med havet til høyre.
+     * pitchDeg er helningen nedover; lav verdi gir horisont i bildet.
+     */
+    yawDeg: 90,
+    pitchDeg: 7,
+    /** Avstand fra kameraet til surferen for de to zoom-nivåene. */
+    distances: [11, 20] as number[],
+    targetHeight: 1.0,
     followRate: 6,
     zoomRate: 4,
   },

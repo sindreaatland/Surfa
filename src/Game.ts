@@ -42,9 +42,12 @@ export class Game {
     this.input = new Input(container);
     this.hud = new Hud(container, this.renderer, this.input.touch);
 
-    this.renderer.onResize = () => this.hud.resize();
+    this.renderer.onResize = () => {
+      this.renderer.applyProjection(this.rig.camera);
+      this.hud.resize();
+    };
+    this.renderer.applyProjection(this.rig.camera);
     this.rig.snapTo(this.surfer.position);
-    sharedUniforms.uViewDir.value.set(0, 0, 1).applyQuaternion(this.rig.camera.quaternion);
   }
 
   start(): void {
@@ -75,8 +78,7 @@ export class Game {
     this.surfer.update(dt, input.state);
 
     const root = this.surfer.model.root;
-    this.rig.update(dt, root.position, this.renderer.height, this.renderer.bufferWidth, this.renderer.bufferHeight);
-    sharedUniforms.uViewCenter.value.copy(root.position);
+    this.rig.update(dt, root.position, this.renderer.focalPixels);
     this.world.updateVisuals(root.position);
 
     // Skyggen under surferen: liten under føttene, større under brettet.
@@ -84,7 +86,7 @@ export class Game {
     sharedUniforms.uShadowPos.value.set(root.position.x, root.position.y + (prone ? 0.08 : 0.3), root.position.z);
     sharedUniforms.uShadowRadius.value += ((prone ? 0.85 : 0.5) - sharedUniforms.uShadowRadius.value) * 0.1;
 
-    this.renderer.render(this.world.scene, this.rig.camera, this.rig.shiftX, this.rig.shiftY, this.rig.pixelSize);
+    this.renderer.render(this.world.scene, this.rig.camera, this.rig.shiftX, this.rig.shiftY);
 
     if (this.showFps) {
       this.frameCount++;

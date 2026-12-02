@@ -25,7 +25,7 @@ uniform sampler2D tDepth;
 uniform vec2 uTexel;
 uniform float uNear;
 uniform float uFar;
-uniform float uPixelSize;
+uniform float uPixelAngle;
 uniform vec3 uPaletteRgb[${PALETTE.length}];
 uniform vec3 uPaletteLab[${PALETTE.length}];
 uniform float uDither;
@@ -43,9 +43,9 @@ const float bayer[16] = float[16](
   15.0, 7.0, 13.0, 5.0
 );
 
-// Ortografisk kamera: dybdebufferet er allerede lineært.
 float linearDepth(vec2 uv) {
-  return uNear + texture(tDepth, uv).r * (uFar - uNear);
+  float ndc = texture(tDepth, uv).r * 2.0 - 1.0;
+  return 2.0 * uNear * uFar / (uFar + uNear - ndc * (uFar - uNear));
 }
 
 vec3 toOklab(vec3 c) {
@@ -76,7 +76,7 @@ void main() {
     // Flater som ses på skrå har stor dybdeforskjell fra piksel til piksel uten at det er en kant.
     float nz = clamp(abs(normal.z), 0.04, 1.0);
     float grazing = sqrt(1.0 - nz * nz) / nz;
-    float threshold = uDepthThreshold + 2.5 * uPixelSize * grazing;
+    float threshold = depth * (uDepthThreshold + 2.5 * uPixelAngle * grazing);
 
     float depthEdge = 0.0;
     float normalEdge = 0.0;
@@ -175,7 +175,7 @@ export class PixelRenderer {
         uTexel: { value: new THREE.Vector2() },
         uNear: { value: CONFIG.render.near },
         uFar: { value: CONFIG.render.far },
-        uPixelSize: { value: 0.05 },
+        uPixelAngle: { value: 0.004 },
         uPaletteRgb: { value: rgb.map((c) => new THREE.Vector3(...c)) },
         uPaletteLab: { value: rgb.map((c) => new THREE.Vector3(...rgbToOklab(...c))) },
         uDither: { value: CONFIG.render.ditherStrength },
@@ -206,13 +206,21 @@ export class PixelRenderer {
     return target;
   }
 
-  /** Størrelsen på det som faktisk rendres: det synlige bildet pluss kanten. */
-  get bufferWidth(): number {
-    return this.width + 2 * BORDER;
+  /** Brennvidden i lavoppløselige piksler: én piksel midt i bildet dekker 1/focalPixels radianer. */
+  get focalPixels(): number {
+    return this.height / 2 / Math.tan((CONFIG.render.fovYDeg * Math.PI) / 360);
   }
 
-  get bufferHeight(): number {
-    return this.height + 2 * BORDER;
+  /** Setter kameraets projeksjon så det synlige bildet får riktig synsfelt (kanten kommer i tillegg). */
+  applyProjection(camera: THREE.PerspectiveCamera): void {
+    const bufferW = this.width + 2 * BORDER;
+    const bufferH = this.height + 2 * BORDER;
+    const halfFov = (CONFIG.render.fovYDeg * Math.PI) / 360;
+    camera.fov = (2 * Math.atan((Math.tan(halfFov) * bufferH) / this.height) * 180) / Math.PI;
+    camera.aspect = bufferW / bufferH;
+    camera.near = CONFIG.render.near;
+    camera.far = CONFIG.render.far;
+    camera.updateProjectionMatrix();
   }
 
   /** Velger en heltallig oppskalering og en lavoppløselig størrelse som fyller skjermen. */
@@ -236,6 +244,7 @@ export class PixelRenderer {
     u.tNormal.value = this.target.textures[1];
     u.tDepth.value = this.target.depthTexture;
     u.uTexel.value.set(1 / bufferW, 1 / bufferH);
+    u.uPixelAngle.value = 1 / this.focalPixels;
 
     const cssScale = this.scale / this.dpr;
     this.canvas.style.width = `${bufferW * cssScale}px`;
@@ -258,10 +267,9 @@ export class PixelRenderer {
 
   /**
    * Rendrer ett bilde. shiftX/shiftY er brøkdelen av en lavoppløselig piksel (x mot høyre, y opp) som
-   * det ferdige bildet skal forskyves med – se CameraRig. pixelSize er meter per lavoppløselig piksel.
+   * det ferdige bildet skal forskyves med – se CameraRig.
    */
-  render(scene: THREE.Scene, camera: THREE.Camera, shiftX: number, shiftY: number, pixelSize: number): void {
-    this.postMaterial.uniforms.uPixelSize.value = pixelSize;
+  render(scene: THREE.Scene, camera: THREE.Camera, shiftX: number, shiftY: number): void {
     this.renderer.setRenderTarget(this.target);
     this.renderer.render(scene, camera);
     this.renderer.setRenderTarget(null);

@@ -23,7 +23,8 @@ Stilen er 3D rendret som fin pixel art (t3ssel8r-inspirert).
 
 - x langs stranden, z ut fra land (z = 0 ved vannkanten, +z utover havet), y opp. Meter og sekunder.
 - Middelvannstand er y = 0. Dybdekartet gir bunnhøyde (negativ under vann).
-- `heading` 0 = mot +z, økende mot +x. Kameraet er fast: opp på skjermen er +z, høyre er −x.
+- `heading` 0 = mot +z, økende mot +x. Kameraet er fast og ser langs stranden mot +x (`camera.yawDeg`):
+  havet (+z) er til høyre på skjermen, land til venstre. Styringen er skjermrelativ.
 - Sett fra surferen med ansiktet mot land er +x til høyre, så en bølge som peeler mot +x er en «høyre».
 
 ## Arkitektur
@@ -34,11 +35,12 @@ src/
   Game.ts, main.ts     spilløkka: input → verden → surfer → kamera → tegn → HUD
   render/
     PixelRenderer.ts   lavoppløselig mål (farge + normal/maske + dybde) → omriss, Bayer-dithering, palett
-    CameraRig.ts       fast ortografisk kamera ovenfra, snappet til pikselrutenettet
+    CameraRig.ts       fast perspektivkamera fra siden (horisont i bildet), snappet til pikselrutenettet
     shading.ts         felles uniformer og GLSL (toon-lys, tåke, støy, MRT-utdata), createToonMaterial
     palette.ts         paletten (32 farger) og navngitte grunnfarger
   world/
-    World.ts           samler dybdekart, bølgemodell, terreng og hav
+    World.ts           samler dybdekart, bølgemodell, terreng, hav og himmel
+    Sky.ts             himmelgradient, skyer og pikselsol
     Terrain.ts         strand, sanddyner, åser (våt/tørr sand i shaderen)
     bathymetry/        spots.ts (spotter som data) + Bathymetry.ts (analytisk form bakt til rutenett)
     ocean/
@@ -71,8 +73,8 @@ src/
 - Alle materialer er egne ShaderMaterial (GLSL3) som skriver farge + normal/omrissmaske via `writeOutput`.
   Maske: 0 = ingen omriss (vann), 0,5 = dybdekanter (terreng), 1 = dybde- og normalkanter (figurer).
 - Farger er rene sRGB-verdier hele veien (`ColorManagement` er av); paletten i `palette.ts` er fasit.
-- Slake dønninger synes ovenfra bare fordi vannshaderen lyssetter helningen i trinn (`ocean.reliefGain`)
-  og tegner en lys linje på toppene (`ocean.crestLineWidth`).
+- Kameraet ser bølgene i profil, så høyden synes direkte. I tillegg lyssetter vannshaderen helningen i
+  trinn (`ocean.reliefGain`) og tegner en lys linje på toppene (`ocean.crestLineWidth`).
 - Mot pixel crawl: `CameraRig` snapper kameraet til pikselrutenettet og `PixelRenderer` forskyver det
   ferdige lerretet med resten (under én piksel).
 
@@ -95,6 +97,6 @@ src/
 ## Kjent / ikke gjort
 
 - Handlingsknappen (mellomrom / knapp nede til høyre) leses, men gjør ingenting før Fase 3.
-- Kameraet var først bak surferen i perspektiv; det ble byttet til fast vinkel ovenfra etter ønske.
-  Himmel og sol vises derfor ikke (himmelgradienten brukes fortsatt til speiling i vannet).
+- Kameraet har vært bak surferen og rett ovenfra; valget nå er 3D fra siden med fast retning.
+  Toon-lyset kommer fra en annen retning enn den synlige sola (`light.*`) så figuren ikke blir en silhuett.
 - Refraksjon påvirker ikke bølgehøyden (ingen fokusering av energi), bare retningen på kammen.

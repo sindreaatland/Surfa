@@ -23,8 +23,9 @@ Stilen er 3D rendret som fin pixel art (t3ssel8r-inspirert).
 
 - x langs stranden, z ut fra land (z = 0 ved vannkanten, +z utover havet), y opp. Meter og sekunder.
 - Middelvannstand er y = 0. Dybdekartet gir bunnhøyde (negativ under vann).
-- `heading` 0 = mot +z, økende mot +x. Kameraet står skrått bak surferen (5 m opp, 20 m unna) og ser i en
-  fast retning ut mot havet (`camera.yawDeg`); det siger mykt etter surferen (`camera.followRate`).
+- `heading` 0 = mot +z, økende mot +x. Kameraet står skrått bak surferen (8 m opp, 32 m unna; Z zoomer inn til 5 m / 20 m) og ser i en
+  fast retning skrått fra siden (`camera.yawDeg`), med surferen i venstre del av bildet (`camera.sideOffset`);
+  det siger mykt etter surferen (`camera.followRate`).
 - Styringen er sett fra surferen: venstre/høyre snur ham rundt sin egen akse, opp går/padler framover.
 - Sett fra surferen med ansiktet mot land er +x til høyre, så en bølge som peeler mot +x er en «høyre».
 

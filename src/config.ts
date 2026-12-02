@@ -205,7 +205,7 @@ export const CONFIG = {
      */
     yawDeg: 58,
     /** Kameraets høyde over surferen, og avstanden til ham, for de to zoom-nivåene (det første er standard). */
-    heights: [8, 5] as number[],
+    heights: [11, 6.5] as number[],
     distances: [32, 20] as number[],
     targetHeight: 1.0,
     /** Hvor langt til venstre for midten surferen står i bildet, som andel av avstanden til ham. */

@@ -239,6 +239,40 @@ export const CONFIG = {
       immunity: 1.5,
     },
 
+    /** Å ta bølgen: når han kan reise seg (pop-up). */
+    catch: {
+      /** Bølgen må være minst så høy, og han må ligge på forsiden: foran kammen, men ikke for langt nede. */
+      minHeight: 0.6,
+      phaseMin: -0.26,
+      /** Farten hans i bølgens retning, som andel av bølgefarten (skill 0 og 1). */
+      speedRatio: [0.55, 0.4] as number[],
+      /** Hvor rett han må peke med bølgen (cosinus til vinkelen). */
+      minAlignment: 0.45,
+      /** Hvor lenge pop-up tar (skill 0 og 1). */
+      popUpTime: [0.75, 0.4] as number[],
+      /** Reiser han seg så sent at leppa alt har landet på ham (skum over dette), går han over ende. */
+      lateFoam: 0.85,
+    },
+
+    ride: {
+      /** Hvor mye av tyngdekraften langs bølgeflaten som driver brettet. */
+      slopeGravity: 0.85,
+      dragLinear: 0.12,
+      dragQuadratic: 0.035,
+      /** Railene holder brettet på kurs (motstand sidelengs). */
+      grip: 7,
+      turnRate: 2.3,
+      /** Ned på spaken bremser (stall). */
+      brake: 1.6,
+      /** Hvor mye figuren legger seg over i svingene (radianer). */
+      lean: 0.45,
+      /** Turen er over når farten har vært under dette så lenge. */
+      endSpeed: 1.3,
+      endTime: 0.7,
+      /** Skum som treffer brettet på tvers velter ham (cosinus til vinkelen mot bølgeretningen). */
+      foamAlignment: 0.55,
+    },
+
     board: { length: 2.25, width: 0.56, thickness: 0.075 },
   },
 

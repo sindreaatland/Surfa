@@ -6,6 +6,7 @@ import type { WaveSample } from '../world/ocean/WaveModel';
 import { SurferModel, type SurferAnim } from './SurferModel';
 import { DuckDivingState } from './states/DuckDivingState';
 import { PaddlingState } from './states/PaddlingState';
+import { PopUpState, RidingState } from './states/RidingState';
 import { SittingState } from './states/SittingState';
 import type { SurferState, SurferStateId } from './states/SurferState';
 import { WalkingState } from './states/WalkingState';
@@ -40,7 +41,9 @@ export class Surfer {
   wipeoutImmunity = 0;
   /** Høyden på bølgen som veltet ham sist (settes av PaddlingState før wipeout). */
   hitHeight = 0;
-  readonly anim: SurferAnim = { prone: 0, sit: 0, walkCycle: 0, walkAmount: 0, armCycle: [0, 0] };
+  /** Sann mens han padler og har fått bølgen: nå kan han reise seg. */
+  canPopUp = false;
+  readonly anim: SurferAnim = { prone: 0, sit: 0, ride: 0, walkCycle: 0, walkAmount: 0, armCycle: [0, 0] };
   readonly model = new SurferModel();
   readonly world: World;
 
@@ -50,6 +53,8 @@ export class Surfer {
     paddling: new PaddlingState(),
     duckDiving: new DuckDivingState(),
     wipeout: new WipeoutState(),
+    popUp: new PopUpState(),
+    riding: new RidingState(),
   };
   private state: SurferState = this.states.sitting;
 
@@ -79,6 +84,7 @@ export class Surfer {
 
   setState(id: SurferStateId): void {
     if (id === this.state.id) return;
+    this.canPopUp = false;
     this.state = this.states[id];
     this.state.enter(this);
   }
@@ -122,7 +128,10 @@ export class Surfer {
     this.position.x = Math.min(w.playXMax, Math.max(w.playXMin, this.position.x));
     this.position.z = Math.min(w.playZMax, Math.max(w.playZMin, this.position.z));
 
-    this.updateModel(dt, this.state.id === 'paddling' || this.state.id === 'sitting' ? this.turning : 0);
+    const id = this.state.id;
+    const standing = id === 'riding' || id === 'popUp';
+    const lean = standing ? CONFIG.surfer.ride.lean / 0.14 : id === 'paddling' || id === 'sitting' ? 1 : 0;
+    this.updateModel(dt, this.turning * lean);
   }
 
   /** Plasserer figuren: mykt i høyden, rettet etter flatenormalen, og litt krenging i svinger. */

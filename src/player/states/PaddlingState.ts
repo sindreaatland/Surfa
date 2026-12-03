@@ -1,7 +1,7 @@
 import { CONFIG } from '../../config';
 import type { InputState } from '../../input/Input';
 import { createWaveSample } from '../../world/ocean/WaveModel';
-import type { Surfer } from '../Surfer';
+import { bySkill, type Surfer } from '../Surfer';
 import type { SurferState } from './SurferState';
 
 /**
@@ -18,6 +18,7 @@ export class PaddlingState implements SurferState {
   enter(surfer: Surfer): void {
     surfer.anim.prone = 1;
     surfer.anim.sit = 0;
+    surfer.anim.ride = 0;
     this.idleTime = 0;
     surfer.anim.armCycle[0] = 0;
     surfer.anim.armCycle[1] = 0;
@@ -103,6 +104,28 @@ export class PaddlingState implements SurferState {
       return;
     }
 
-    if (input.actionPressed && surfer.duckCooldown <= 0) surfer.setState('duckDiving');
+    // Har han fått bølgen? Han ligger på forsiden, peker med den og har fått opp farten.
+    const k = c.catch;
+    const alignment = forwardX * water.faceDirX + forwardZ * water.faceDirZ;
+    const speedWithWave = surfer.velocityX * water.faceDirX + surfer.velocityZ * water.faceDirZ;
+    surfer.canPopUp =
+      water.faceHeight >= k.minHeight &&
+      water.facePhase > k.phaseMin &&
+      water.facePhase < 0 &&
+      alignment > k.minAlignment &&
+      speedWithWave > bySkill(k.speedRatio) * water.faceSpeed;
+
+    if (!input.actionPressed) return;
+    if (surfer.canPopUp) {
+      // For sent: leppa har alt landet på ham, og han går over ende.
+      if (water.faceFoam > k.lateFoam && water.foam > k.lateFoam) {
+        surfer.hitHeight = water.faceHeight;
+        surfer.setState('wipeout');
+      } else {
+        surfer.setState('popUp');
+      }
+    } else if (surfer.duckCooldown <= 0) {
+      surfer.setState('duckDiving');
+    }
   }
 }

@@ -3,9 +3,9 @@ import type { Surfer } from '../Surfer';
 
 /**
  * Tilstandene surferen kan være i.
- * Senere faser legger til: 'catchingWave' | 'popUp' | 'riding'.
+ * Å ta bølgen er ikke en egen tilstand: PaddlingState setter surfer.canPopUp når han har fått den.
  */
-export type SurferStateId = 'walking' | 'sitting' | 'paddling' | 'duckDiving' | 'wipeout';
+export type SurferStateId = 'walking' | 'sitting' | 'paddling' | 'duckDiving' | 'wipeout' | 'popUp' | 'riding';
 
 /** Én tilstand i surferens tilstandsmaskin. Tilstanden eier fysikken og animasjonsmålene mens den er aktiv. */
 export interface SurferState {

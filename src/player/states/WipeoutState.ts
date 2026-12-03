@@ -25,6 +25,8 @@ export class WipeoutState implements SurferState {
     surfer.anim.armCycle[1] = 0;
     surfer.turning = 0;
     surfer.anim.sit = 0;
+    surfer.anim.ride = 0;
+    surfer.anim.prone = 1;
   }
 
   update(surfer: Surfer, dt: number, _input: InputState): void {

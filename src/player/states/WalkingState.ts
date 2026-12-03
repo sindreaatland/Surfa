@@ -12,6 +12,7 @@ export class WalkingState implements SurferState {
     const c = CONFIG.surfer;
     surfer.anim.prone = 0;
     surfer.anim.sit = 0;
+    surfer.anim.ride = 0;
     // Ta med farten fra padlingen inn i de første stegene.
     const along = surfer.velocityX * Math.sin(surfer.heading) + surfer.velocityZ * Math.cos(surfer.heading);
     this.speed = Math.max(-c.walkSpeed, Math.min(c.walkSpeed, along));

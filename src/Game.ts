@@ -14,6 +14,8 @@ const STATE_LABELS: Record<SurferStateId, string> = {
   paddling: 'PADLER',
   duckDiving: 'DUKKER',
   wipeout: 'WIPEOUT',
+  popUp: 'REISER SEG',
+  riding: 'SURFER',
 };
 
 const HELP: Record<SurferStateId, { keys: string[]; touch: string[] }> = {
@@ -22,6 +24,8 @@ const HELP: Record<SurferStateId, { keys: string[]; touch: string[] }> = {
   paddling: { keys: ['←→: SNU  ↑: PADLE', 'MELLOMROM: DUKK  Z: ZOOM'], touch: ['SPAK: ←→ SNU, ↑ PADLE', 'KNAPP: DUKK'] },
   duckDiving: { keys: ['DUKKER UNDER BØLGEN'], touch: ['DUKKER UNDER BØLGEN'] },
   wipeout: { keys: ['VENT TIL DU KOMMER OPP'], touch: ['VENT TIL DU KOMMER OPP'] },
+  popUp: { keys: ['OPP PÅ BRETTET!'], touch: ['OPP PÅ BRETTET!'] },
+  riding: { keys: ['←→: SVING  ↓: BREMS', 'Z: ZOOM'], touch: ['SPAK: ←→ SVING, ↓ BREMS'] },
 };
 
 /** Spilløkka: leser input, flytter verden og surferen, og tegner. */
@@ -104,9 +108,11 @@ export class Game {
       }
     }
     const id = this.surfer.stateId;
+    const caught = this.surfer.canPopUp;
+    const popUpHelp = input.touch.enabled ? ['KNAPP: REIS DEG!'] : ['MELLOMROM: REIS DEG!'];
     this.hud.update({
-      stateLabel: STATE_LABELS[id],
-      help: input.touch.enabled ? HELP[id].touch : HELP[id].keys,
+      stateLabel: caught ? 'PÅ BØLGEN' : STATE_LABELS[id],
+      help: caught ? popUpHelp : input.touch.enabled ? HELP[id].touch : HELP[id].keys,
       zoomedOut: this.zoomedOut,
       fps: this.showFps ? this.fps : null,
     });

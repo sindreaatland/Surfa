@@ -15,6 +15,7 @@ export class SittingState implements SurferState {
   enter(surfer: Surfer): void {
     surfer.anim.prone = 1;
     surfer.anim.sit = 1;
+    surfer.anim.ride = 0;
     surfer.anim.walkAmount = 0;
     surfer.anim.armCycle[0] = 0;
     surfer.anim.armCycle[1] = 0;

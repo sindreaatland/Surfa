@@ -27,10 +27,37 @@ export interface WaveSample {
   foam: number;
   /** Høyden på bølgen skummet kommer fra (0 uten skum). */
   boreHeight: number;
+  /**
+   * Bølgen som har forsiden sin her (den høyeste hvis flere): høyde (0 = ingen), fart, retningen den
+   * går i, hvor på bølgen punktet er (facePhase: 0 = kammen, negativ = foran kammen, i bølgelengder)
+   * og hvor mye skum den har akkurat her langs kammen.
+   */
+  faceHeight: number;
+  faceSpeed: number;
+  faceDirX: number;
+  faceDirZ: number;
+  facePhase: number;
+  faceFoam: number;
 }
 
 export function createWaveSample(): WaveSample {
-  return { height: 0, nx: 0, ny: 1, nz: 0, flowX: 0, flowY: 0, flowZ: 0, foam: 0, boreHeight: 0 };
+  return {
+    height: 0,
+    nx: 0,
+    ny: 1,
+    nz: 0,
+    flowX: 0,
+    flowY: 0,
+    flowZ: 0,
+    foam: 0,
+    boreHeight: 0,
+    faceHeight: 0,
+    faceSpeed: 0,
+    faceDirX: 0,
+    faceDirZ: -1,
+    facePhase: 0,
+    faceFoam: 0,
+  };
 }
 
 /**
@@ -345,6 +372,10 @@ export class WaveModel {
     let fz = 0;
     let foamHere = 0;
     let boreHeight = 0;
+    out.faceHeight = 0;
+    out.faceSpeed = 0;
+    out.facePhase = 0;
+    out.faceFoam = 0;
     const w = CONFIG.waves;
 
     for (const wave of this.waves) {
@@ -378,6 +409,15 @@ export class WaveModel {
 
       // Skumveggen: brutt vann som veltes framover med nesten bølgens egen fart og tar brettet med seg.
       // Teppet bak drar også, men svakere jo lenger bak kammen.
+      if (s > -0.3 && s < 0.08 && H > out.faceHeight) {
+        out.faceHeight = H;
+        out.faceSpeed = speed;
+        out.faceDirX = slope / norm;
+        out.faceDirZ = -1 / norm;
+        out.facePhase = s;
+        out.faceFoam = foam;
+      }
+
       const dz = z - crest;
       let bore = 0;
       if (dz <= 0 && dz > -foam * (w.foamFrontLength + H * 1.5)) bore = foam;

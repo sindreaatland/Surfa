@@ -9,6 +9,8 @@ export interface SurferAnim {
   prone: number;
   /** 0 = ligger på brettet, 1 = sitter overskrevs på det (bare når prone = 1). */
   sit: number;
+  /** 1 = står på brettet i surfestilling (bare når prone = 0). */
+  ride: number;
   /** Gangsyklusen (radianer) og hvor kraftig han går (0–1). */
   walkCycle: number;
   walkAmount: number;
@@ -38,6 +40,7 @@ export class SurferModel {
 
   private prone = 0;
   private sit = 0;
+  private ride = 0;
 
   private readonly carryPosition = new THREE.Vector3(-0.43, 0.9, 0.08);
   private readonly carryRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.16, 0, Math.PI / 2));
@@ -99,7 +102,7 @@ export class SurferModel {
     this.legs = [limb(0.11, -0.1, 0.155, 0.84, skin), limb(-0.11, -0.1, 0.155, 0.84, skin)];
 
     this.root.add(this.board, this.body);
-    this.update(0, { prone: 0, sit: 0, walkCycle: 0, walkAmount: 0, armCycle: [0, 0] });
+    this.update(0, { prone: 0, sit: 0, ride: 0, walkCycle: 0, walkAmount: 0, armCycle: [0, 0] });
   }
 
   /** Armens vinkel rundt skuldra for et punkt i padlesyklusen. Taket er første halvdel. */
@@ -116,6 +119,9 @@ export class SurferModel {
     if (dt === 0) this.sit = anim.sit;
     const s = this.sit * this.sit * (3 - 2 * this.sit) * p;
     const standing = 1 - p;
+    this.ride += (anim.ride - this.ride) * (1 - Math.exp(-8 * dt));
+    if (dt === 0) this.ride = anim.ride;
+    const r = this.ride * this.ride * (3 - 2 * this.ride) * standing;
 
     const swing = Math.sin(anim.walkCycle) * 0.7 * anim.walkAmount * standing;
     const bob = Math.abs(Math.cos(anim.walkCycle)) * 0.04 * anim.walkAmount * standing;
@@ -123,7 +129,12 @@ export class SurferModel {
     // Kroppen: oppreist, eller liggende med brystet litt løftet.
     this.body.position.set(0, lerp(0.92 + bob, lerp(0.21, 0.16, s), p), lerp(0, lerp(-0.3, -0.38, s), p));
     this.body.rotation.x = lerp(0.07 * anim.walkAmount, lerp(1.4, 0.12, s), p);
-    this.body.rotation.y = swing * 0.12;
+    // Surfestilling: sidelengs på brettet, lett sammenkrøpet, med blikket framover.
+    this.body.position.y -= 0.1 * r;
+    this.body.position.z -= 0.12 * r;
+    this.body.rotation.x += 0.12 * r;
+    this.body.rotation.y = swing * 0.12 + 1.25 * r;
+    this.head.rotation.y = -1.1 * r;
     this.head.rotation.x = lerp(0, lerp(-1.0, 0, s), p);
 
     // Beina: pendler når han går, ligger rett bakover (med et lite spark) når han padler.
@@ -131,8 +142,8 @@ export class SurferModel {
     // Sittende henger de ned i vannet på hver side av brettet.
     this.legs[0].rotation.x = swing + p * lerp(0.17 + kick, -0.55, s);
     this.legs[1].rotation.x = -swing + p * lerp(0.17 - kick, -0.55, s);
-    this.legs[0].rotation.z = 0.5 * s;
-    this.legs[1].rotation.z = -0.5 * s;
+    this.legs[0].rotation.z = 0.5 * s + 0.42 * r;
+    this.legs[1].rotation.z = -0.5 * s - 0.42 * r;
 
     // Armene: venstre pendler fritt, høyre holder brettet. Liggende går de i padlesirkel, vinklet ut forbi brettet.
     const standX = [-swing * 0.85, 0.14];
@@ -143,13 +154,15 @@ export class SurferModel {
       // Sittende hviler hendene på lårene.
       arm.rotation.x = lerp(standX[i], lerp(SurferModel.armAngle(anim.armCycle[i]), -0.45, s), p);
       arm.rotation.y = outward * 0.5 * p * (1 - s);
-      arm.rotation.z = standZ[i] * standing;
+      arm.rotation.z = lerp(standZ[i], outward * 1.05, r) * standing;
+      arm.rotation.x *= 1 - r;
     }
 
     // Brettet: under høyre arm når han står, under kroppen når han ligger.
-    this.board.position.lerpVectors(this.carryPosition, this.pronePosition, p);
-    this.board.position.y += bob * 0.6 + Math.sin(p * Math.PI) * 0.12;
-    this.board.quaternion.slerpQuaternions(this.carryRotation, this.proneRotation, p);
+    const onBoard = Math.max(p, r);
+    this.board.position.lerpVectors(this.carryPosition, this.pronePosition, onBoard);
+    this.board.position.y += bob * 0.6 * (1 - r) + Math.sin(onBoard * Math.PI) * 0.12;
+    this.board.quaternion.slerpQuaternions(this.carryRotation, this.proneRotation, onBoard);
     // Sittende synker halen og nesa løfter seg.
     this.board.rotateX(-0.2 * s);
     this.board.position.y -= 0.05 * s;

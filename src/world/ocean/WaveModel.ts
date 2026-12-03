@@ -25,10 +25,12 @@ export interface WaveSample {
   flowZ: number;
   /** Skum fra brytende bølger her (0–1). */
   foam: number;
+  /** Høyden på bølgen skummet kommer fra (0 uten skum). */
+  boreHeight: number;
 }
 
 export function createWaveSample(): WaveSample {
-  return { height: 0, nx: 0, ny: 1, nz: 0, flowX: 0, flowY: 0, flowZ: 0, foam: 0 };
+  return { height: 0, nx: 0, ny: 1, nz: 0, flowX: 0, flowY: 0, flowZ: 0, foam: 0, boreHeight: 0 };
 }
 
 /**
@@ -342,6 +344,7 @@ export class WaveModel {
     let fy = 0;
     let fz = 0;
     let foamHere = 0;
+    let boreHeight = 0;
     const w = CONFIG.waves;
 
     for (const wave of this.waves) {
@@ -383,7 +386,10 @@ export class WaveModel {
         const push = speed * w.boreFlow * bore;
         fx += (push * slope) / norm;
         fz += -push / norm;
-        if (bore > foamHere) foamHere = bore;
+        if (bore > foamHere) {
+          foamHere = bore;
+          boreHeight = H;
+        }
       }
     }
 
@@ -404,6 +410,7 @@ export class WaveModel {
     out.flowY = fy;
     out.flowZ = fz;
     out.foam = foamHere;
+    out.boreHeight = boreHeight;
     return out;
   }
 

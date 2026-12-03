@@ -8,8 +8,9 @@ Så langt: gå på stranden, vad ut og padle rundt blant bølger som brekker bor
 
 ## Kontroller
 
-- **PC:** venstre/høyre (eller A/D) snur surferen, opp (W) går/padler framover, Z for zoom.
-- **Mobil:** spak nede til venstre (sideveis snur, opp går framover), zoomknapp oppe til høyre. Knappen nede til høyre brukes i senere faser.
+- **PC:** venstre/høyre (eller A/D) snur surferen, opp (W) går/padler framover, mellomrom dukker under
+  bølgen (duck dive), Z for zoom.
+- **Mobil:** spak nede til venstre (sideveis snur, opp går framover), zoomknapp oppe til høyre. Knappen nede til høyre dukker under bølgen.
 
 ## Kjøre lokalt
 

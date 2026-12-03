@@ -10,12 +10,18 @@ import { World } from './world/World';
 
 const STATE_LABELS: Record<SurferStateId, string> = {
   walking: 'GÅR',
+  sitting: 'SITTER',
   paddling: 'PADLER',
+  duckDiving: 'DUKKER',
+  wipeout: 'WIPEOUT',
 };
 
 const HELP: Record<SurferStateId, { keys: string[]; touch: string[] }> = {
   walking: { keys: ['←→: SNU  ↑: GÅ', 'Z: ZOOM'], touch: ['SPAK: ←→ SNU, ↑ GÅ'] },
-  paddling: { keys: ['←→: SNU  ↑: PADLE', 'Z: ZOOM'], touch: ['SPAK: ←→ SNU, ↑ PADLE'] },
+  sitting: { keys: ['←→: SNU  ↑: PADLE', 'Z: ZOOM'], touch: ['SPAK: ←→ SNU, ↑ PADLE'] },
+  paddling: { keys: ['←→: SNU  ↑: PADLE', 'MELLOMROM: DUKK  Z: ZOOM'], touch: ['SPAK: ←→ SNU, ↑ PADLE', 'KNAPP: DUKK'] },
+  duckDiving: { keys: ['DUKKER UNDER BØLGEN'], touch: ['DUKKER UNDER BØLGEN'] },
+  wipeout: { keys: ['VENT TIL DU KOMMER OPP'], touch: ['VENT TIL DU KOMMER OPP'] },
 };
 
 /** Spilløkka: leser input, flytter verden og surferen, og tegner. */

@@ -195,6 +195,50 @@ export const CONFIG = {
       draft: 0.03,
     },
 
+    /** Der han starter: sittende på brettet ute i lineupen, rett utenfor skulderen på hovedbanken. */
+    start: { x: 70, z: 142 },
+    sit: {
+      /** Sekunder uten styring (og under denne farten) før han setter seg opp fra padling. */
+      idleTime: 1.5,
+      idleSpeed: 0.7,
+      turnRate: 2.4,
+      /** Hvor raskt brettet følger vannet når han sitter (stor motstand). */
+      drag: 1.4,
+    },
+
+    /** Ferdighetsnivå 0–1 (nybegynner → proff). Kan overstyres med ?skill=0.8 i adressen. */
+    skill: 0.5,
+
+    duckDive: {
+      /** Hvor lenge et dykk varer (sekunder), og pausen før neste. */
+      duration: 1.7,
+      cooldown: [1.6, 0.5] as number[],
+      /** Hvor dypt han kommer: lite uten fart, mest med full padlefart. Verdiene er for skill 0 og 1. */
+      depthSlow: [0.35, 0.6] as number[],
+      depthFast: [0.7, 1.2] as number[],
+      /** Padlefarten som gir fullt dykk. */
+      fullSpeed: 1.3,
+      /** Dybden der han er helt i ly for skumveggen. */
+      shelterDepth: 0.75,
+      /** Hvor mye brettet stuper med nesa ned (radianer). */
+      pitch: 0.75,
+    },
+
+    wipeout: {
+      /** Skumveggen velter ham når den er høyere enn dette (skill 0 og 1) ... */
+      minHeight: [0.55, 1.0] as number[],
+      /** ... dekker forsiden godt, og treffer med minst denne farten i forhold til brettet. */
+      minFoam: 0.6,
+      minRelativeSpeed: 1.8,
+      /** Hvor lenge han tumler rundt (skill 0 og 1), pluss tillegg per meter bølgehøyde. */
+      duration: [2.4, 1.2] as number[],
+      durationPerHeight: 0.6,
+      /** Hvor hardt det brutte vannet drar ham med seg mens han tumler. */
+      drag: 3.5,
+      /** Tid etterpå der han ikke kan veltes på nytt. */
+      immunity: 1.5,
+    },
+
     board: { length: 2.25, width: 0.56, thickness: 0.075 },
   },
 

@@ -2,10 +2,10 @@ import type { InputState } from '../../input/Input';
 import type { Surfer } from '../Surfer';
 
 /**
- * Tilstandene surferen kan være i. Fase 1 har de to første.
- * Senere faser legger til: 'duckDiving' | 'catchingWave' | 'popUp' | 'riding' | 'wipeout'.
+ * Tilstandene surferen kan være i.
+ * Senere faser legger til: 'catchingWave' | 'popUp' | 'riding'.
  */
-export type SurferStateId = 'walking' | 'paddling';
+export type SurferStateId = 'walking' | 'sitting' | 'paddling' | 'duckDiving' | 'wipeout';
 
 /** Én tilstand i surferens tilstandsmaskin. Tilstanden eier fysikken og animasjonsmålene mens den er aktiv. */
 export interface SurferState {

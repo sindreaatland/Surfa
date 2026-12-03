@@ -7,6 +7,8 @@ import { createToonMaterial } from '../render/shading';
 export interface SurferAnim {
   /** 0 = står oppreist med brettet under armen, 1 = ligger på brettet. */
   prone: number;
+  /** 0 = ligger på brettet, 1 = sitter overskrevs på det (bare når prone = 1). */
+  sit: number;
   /** Gangsyklusen (radianer) og hvor kraftig han går (0–1). */
   walkCycle: number;
   walkAmount: number;
@@ -35,6 +37,7 @@ export class SurferModel {
   private readonly legs: [THREE.Group, THREE.Group];
 
   private prone = 0;
+  private sit = 0;
 
   private readonly carryPosition = new THREE.Vector3(-0.43, 0.9, 0.08);
   private readonly carryRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.16, 0, Math.PI / 2));
@@ -96,7 +99,7 @@ export class SurferModel {
     this.legs = [limb(0.11, -0.1, 0.155, 0.84, skin), limb(-0.11, -0.1, 0.155, 0.84, skin)];
 
     this.root.add(this.board, this.body);
-    this.update(0, { prone: 0, walkCycle: 0, walkAmount: 0, armCycle: [0, 0] });
+    this.update(0, { prone: 0, sit: 0, walkCycle: 0, walkAmount: 0, armCycle: [0, 0] });
   }
 
   /** Armens vinkel rundt skuldra for et punkt i padlesyklusen. Taket er første halvdel. */
@@ -109,21 +112,27 @@ export class SurferModel {
     this.prone += (anim.prone - this.prone) * (1 - Math.exp(-7 * dt));
     if (dt === 0) this.prone = anim.prone;
     const p = this.prone * this.prone * (3 - 2 * this.prone);
+    this.sit += (anim.sit - this.sit) * (1 - Math.exp(-5 * dt));
+    if (dt === 0) this.sit = anim.sit;
+    const s = this.sit * this.sit * (3 - 2 * this.sit) * p;
     const standing = 1 - p;
 
     const swing = Math.sin(anim.walkCycle) * 0.7 * anim.walkAmount * standing;
     const bob = Math.abs(Math.cos(anim.walkCycle)) * 0.04 * anim.walkAmount * standing;
 
     // Kroppen: oppreist, eller liggende med brystet litt løftet.
-    this.body.position.set(0, lerp(0.92 + bob, 0.21, p), lerp(0, -0.3, p));
-    this.body.rotation.x = lerp(0.07 * anim.walkAmount, 1.4, p);
+    this.body.position.set(0, lerp(0.92 + bob, lerp(0.21, 0.16, s), p), lerp(0, lerp(-0.3, -0.38, s), p));
+    this.body.rotation.x = lerp(0.07 * anim.walkAmount, lerp(1.4, 0.12, s), p);
     this.body.rotation.y = swing * 0.12;
-    this.head.rotation.x = lerp(0, -1.0, p);
+    this.head.rotation.x = lerp(0, lerp(-1.0, 0, s), p);
 
     // Beina: pendler når han går, ligger rett bakover (med et lite spark) når han padler.
     const kick = 0.07 * Math.sin(anim.armCycle[0] * Math.PI * 2);
-    this.legs[0].rotation.x = swing + p * (0.17 + kick);
-    this.legs[1].rotation.x = -swing + p * (0.17 - kick);
+    // Sittende henger de ned i vannet på hver side av brettet.
+    this.legs[0].rotation.x = swing + p * lerp(0.17 + kick, -0.55, s);
+    this.legs[1].rotation.x = -swing + p * lerp(0.17 - kick, -0.55, s);
+    this.legs[0].rotation.z = 0.5 * s;
+    this.legs[1].rotation.z = -0.5 * s;
 
     // Armene: venstre pendler fritt, høyre holder brettet. Liggende går de i padlesirkel, vinklet ut forbi brettet.
     const standX = [-swing * 0.85, 0.14];
@@ -131,8 +140,9 @@ export class SurferModel {
     for (let i = 0; i < 2; i++) {
       const outward = i === 0 ? 1 : -1;
       const arm = this.arms[i];
-      arm.rotation.x = lerp(standX[i], SurferModel.armAngle(anim.armCycle[i]), p);
-      arm.rotation.y = outward * 0.5 * p;
+      // Sittende hviler hendene på lårene.
+      arm.rotation.x = lerp(standX[i], lerp(SurferModel.armAngle(anim.armCycle[i]), -0.45, s), p);
+      arm.rotation.y = outward * 0.5 * p * (1 - s);
       arm.rotation.z = standZ[i] * standing;
     }
 
@@ -140,5 +150,8 @@ export class SurferModel {
     this.board.position.lerpVectors(this.carryPosition, this.pronePosition, p);
     this.board.position.y += bob * 0.6 + Math.sin(p * Math.PI) * 0.12;
     this.board.quaternion.slerpQuaternions(this.carryRotation, this.proneRotation, p);
+    // Sittende synker halen og nesa løfter seg.
+    this.board.rotateX(-0.2 * s);
+    this.board.position.y -= 0.05 * s;
   }
 }

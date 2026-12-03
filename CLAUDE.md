@@ -54,7 +54,7 @@ src/
   player/
     Surfer.ts          posisjon, fart, tilstandsmaskin, steer() (skjermrelativ styring)
     SurferModel.ts     boksfiguren og animasjonen
-    states/            SurferState + WalkingState, PaddlingState
+    states/            SurferState + Walking, Sitting, Paddling, DuckDiving og Wipeout
   input/               Input.ts samler KeyboardSource og TouchSource til InputState
   ui/                  Hud.ts (lavoppløselig lerret) og pixelFont.ts (5×7-font med ÆØÅ)
 ```
@@ -92,23 +92,29 @@ src/
 
 ### Surferen
 
-- Tilstandsmaskin: `walking` → `paddling` (dybde > `surfer.enterPaddleDepth`) og tilbake (< `exitPaddleDepth`).
+- Han starter ute i lineupen (`surfer.start`), sittende på brettet (`sitting`). Opp → `paddling`; uten styring
+  en stund setter han seg opp igjen. `walking` ↔ `paddling` etter dybde (`enterPaddleDepth`/`exitPaddleDepth`).
   Nye tilstander legges i `player/states/`, i `SurferStateId` og i `states`-tabellen i `Surfer.ts`.
 - Padling: padletak gir kraft i pulser, motstand regnes mot vannets strøm, og helningen på vannflaten drar
   brettet nedover (`paddle.slopeGravity`) – grunnlaget for å ta bølger i Fase 4.
+- Duck dive (handlingsknappen mens han padler): dykket varer `duckDive.duration` og er dypest midt i. Farten
+  inn bestemmer dybden, og dybden bestemmer hvor mye skumveggen får tak (`shelterDepth`), så timingen teller.
+- Wipeout: `Surfer.checkWipeout()` velter ham når skumveggen er høy nok og treffer hardt (`surfer.wipeout`).
+- Ferdighetsnivå `surfer.skill` (0–1, `?skill=` i adressen) styrer dykkdybde, pause mellom dykk, hvor høy
+  skumvegg han tåler og hvor lenge han tumler. Verdier som avhenger av det er par `[nybegynner, proff]` (`bySkill`).
 
 ## Fase-plan
 
 - **Fase 1 (ferdig):** oppsett, pixel-pipeline, strand/hav, rolige dønninger med sett-struktur, gå og padle,
   tastatur + touch, HUD.
 - **Fase 2 (ferdig):** sett, shoaling, breakpoint, peeling vs. closeout, leppe, skum og skumvegg som skyver.
-- **Fase 3:** duck dive, skumvegger som skyver deg, wipeouts og ferdighetsnivå.
+- **Fase 3 (ferdig):** duck dive, skumvegger som skyver deg, wipeouts og ferdighetsnivå.
 - **Fase 4:** ta bølgen, pop-up-timing og riding med svinging på bølgeflaten.
 - **Fase 5:** finpuss: barrel/rør, spray, lyd, flere spotter, menyer.
 
 ## Kjent / ikke gjort
 
-- Handlingsknappen (mellomrom / knapp nede til høyre) leses, men gjør ingenting før Fase 3.
+- Han kan ikke reise seg på brettet ennå: ta bølgen, pop-up og riding er Fase 4.
 - Kameraet har vært rett ovenfra og rett fra siden; valget nå er skrått bak surferen med fast retning.
   Toon-lyset kommer fra en annen retning enn den synlige sola (`light.*`) så figuren ikke blir en silhuett.
 - Refraksjon påvirker ikke bølgehøyden (ingen fokusering av energi), bare retningen på kammen.

@@ -2,10 +2,19 @@ import * as THREE from 'three';
 import { CONFIG } from '../config';
 import type { InputState } from '../input/Input';
 import type { World } from '../world/World';
+import type { WaveSample } from '../world/ocean/WaveModel';
 import { SurferModel, type SurferAnim } from './SurferModel';
+import { DuckDivingState } from './states/DuckDivingState';
 import { PaddlingState } from './states/PaddlingState';
+import { SittingState } from './states/SittingState';
 import type { SurferState, SurferStateId } from './states/SurferState';
 import { WalkingState } from './states/WalkingState';
+import { WipeoutState } from './states/WipeoutState';
+
+/** Verdien for ferdighetsnivået: values = [nybegynner, proff]. */
+export function bySkill(values: number[]): number {
+  return values[0] + (values[1] - values[0]) * CONFIG.surfer.skill;
+}
 
 /**
  * Surferen: posisjon, fart og en tilstandsmaskin som bestemmer hvordan han oppfører seg.
@@ -23,15 +32,26 @@ export class Surfer {
   readonly surfaceNormal = new THREE.Vector3(0, 1, 0);
   /** Hvor hardt han svinger akkurat nå (−1 … 1, positiv = mot høyre for ham selv). */
   turning = 0;
-  readonly anim: SurferAnim = { prone: 0, walkCycle: 0, walkAmount: 0, armCycle: [0, 0] };
+  /** Ekstra stup (nesa ned) og rulling av figuren, brukt av duck dive og wipeout (radianer). */
+  pitch = 0;
+  roll = 0;
+  /** Sekunder til han kan dukke igjen, og til han kan veltes igjen. */
+  duckCooldown = 0;
+  wipeoutImmunity = 0;
+  /** Høyden på bølgen som veltet ham sist (settes av PaddlingState før wipeout). */
+  hitHeight = 0;
+  readonly anim: SurferAnim = { prone: 0, sit: 0, walkCycle: 0, walkAmount: 0, armCycle: [0, 0] };
   readonly model = new SurferModel();
   readonly world: World;
 
   private readonly states: Record<SurferStateId, SurferState> = {
     walking: new WalkingState(),
+    sitting: new SittingState(),
     paddling: new PaddlingState(),
+    duckDiving: new DuckDivingState(),
+    wipeout: new WipeoutState(),
   };
-  private state: SurferState = this.states.walking;
+  private state: SurferState = this.states.sitting;
 
   // Myk versjon av høyde og helning, så figuren ikke hopper ved tilstandsbytte eller småkrusning.
   private visualY = 0;
@@ -40,12 +60,14 @@ export class Surfer {
   private readonly basisX = new THREE.Vector3();
   private readonly basisZ = new THREE.Vector3();
   private readonly matrix = new THREE.Matrix4();
-  private readonly roll = new THREE.Quaternion();
+  private readonly rollQuat = new THREE.Quaternion();
+  private readonly euler = new THREE.Euler();
 
   constructor(world: World) {
     this.world = world;
-    this.position.set(0, 0, -11);
-    this.position.y = world.bathymetry.height(this.position.x, this.position.z);
+    const start = CONFIG.surfer.start;
+    this.position.set(start.x, 0, start.z);
+    this.position.y = world.waves.height(start.x, start.z);
     this.visualY = this.position.y;
     this.state.enter(this);
     this.updateModel(0, 0);
@@ -74,14 +96,33 @@ export class Surfer {
     return Math.max(0, Math.min(1, input.moveY));
   }
 
+  /** Velter ham hvis skumveggen her er høy nok og treffer hardt (ikke når han alt følger med den). */
+  checkWipeout(water: WaveSample): boolean {
+    const wipe = CONFIG.surfer.wipeout;
+    const relativeSpeed = Math.hypot(this.velocityX - water.flowX, this.velocityZ - water.flowZ);
+    if (
+      this.wipeoutImmunity > 0 ||
+      water.foam <= wipe.minFoam ||
+      water.boreHeight <= bySkill(wipe.minHeight) ||
+      relativeSpeed <= wipe.minRelativeSpeed
+    ) {
+      return false;
+    }
+    this.hitHeight = water.boreHeight;
+    this.setState('wipeout');
+    return true;
+  }
+
   update(dt: number, input: InputState): void {
+    this.duckCooldown = Math.max(0, this.duckCooldown - dt);
+    this.wipeoutImmunity = Math.max(0, this.wipeoutImmunity - dt);
     this.state.update(this, dt, input);
 
     const w = CONFIG.world;
     this.position.x = Math.min(w.playXMax, Math.max(w.playXMin, this.position.x));
     this.position.z = Math.min(w.playZMax, Math.max(w.playZMin, this.position.z));
 
-    this.updateModel(dt, this.state.id === 'paddling' ? this.turning : 0);
+    this.updateModel(dt, this.state.id === 'paddling' || this.state.id === 'sitting' ? this.turning : 0);
   }
 
   /** Plasserer figuren: mykt i høyden, rettet etter flatenormalen, og litt krenging i svinger. */
@@ -106,7 +147,7 @@ export class Surfer {
     const root = this.model.root;
     root.quaternion.setFromRotationMatrix(this.matrix);
     // Krenging: rotasjon rundt brettets lengdeakse.
-    root.quaternion.multiply(this.roll.set(0, 0, Math.sin(this.lean / 2), Math.cos(this.lean / 2)));
+    root.quaternion.multiply(this.rollQuat.setFromEuler(this.euler.set(this.pitch, 0, this.lean + this.roll)));
     root.position.set(this.position.x, this.visualY, this.position.z);
     this.model.update(dt, this.anim);
   }

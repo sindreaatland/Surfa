@@ -13,12 +13,17 @@ export class PaddlingState implements SurferState {
   private readonly sample = createWaveSample();
   /** Hvilken arm som tar neste tak når begge hviler (0 = venstre, 1 = høyre). */
   private nextArm = 0;
+  private idleTime = 0;
 
   enter(surfer: Surfer): void {
     surfer.anim.prone = 1;
+    surfer.anim.sit = 0;
+    this.idleTime = 0;
     surfer.anim.armCycle[0] = 0;
     surfer.anim.armCycle[1] = 0;
     surfer.anim.walkAmount = 0;
+    surfer.pitch = 0;
+    surfer.roll = 0;
   }
 
   update(surfer: Surfer, dt: number, input: InputState): void {
@@ -82,6 +87,22 @@ export class PaddlingState implements SurferState {
     pos.y = water.height - p.draft;
     surfer.surfaceNormal.set(water.nx, water.ny, water.nz);
 
-    if (surfer.world.waterDepth(pos.x, pos.z) < c.exitPaddleDepth) surfer.setState('walking');
+    if (surfer.world.waterDepth(pos.x, pos.z) < c.exitPaddleDepth) {
+      surfer.setState('walking');
+      return;
+    }
+
+    if (surfer.checkWipeout(water)) return;
+
+    // Uten styring en stund setter han seg opp på brettet og venter.
+    const idle = Math.abs(input.moveX) < 0.15 && input.moveY < 0.15;
+    const speed = Math.hypot(surfer.velocityX, surfer.velocityZ);
+    this.idleTime = idle && speed < c.sit.idleSpeed ? this.idleTime + dt : 0;
+    if (this.idleTime > c.sit.idleTime) {
+      surfer.setState('sitting');
+      return;
+    }
+
+    if (input.actionPressed && surfer.duckCooldown <= 0) surfer.setState('duckDiving');
   }
 }

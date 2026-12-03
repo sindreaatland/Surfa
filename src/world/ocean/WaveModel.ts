@@ -5,6 +5,8 @@ import { SetScheduler, type WaveSpawn } from './SetScheduler';
 
 const TWO_PI = Math.PI * 2;
 const HALF_PI = Math.PI / 2;
+/** Vannflaten tegnes og kjennes høyere enn bølgehøyden H som styrer shoaling og bryting. */
+const SCALE = CONFIG.waves.heightExaggeration;
 
 /** Dybdetabellen hver bølge slår opp fart og shoaling i. */
 const TABLE_STEP = 0.05;
@@ -350,7 +352,7 @@ export class WaveModel {
       const H = wave.height[i] + (wave.height[i + 1] - wave.height[i]) * t;
       const beta = wave.sharp[i] + (wave.sharp[i + 1] - wave.sharp[i]) * t;
       const skew = wave.skew[i] + (wave.skew[i + 1] - wave.skew[i]) * t;
-      h += 0.5 * H * crestProfile(s, beta, skew);
+      h += 0.5 * SCALE * H * crestProfile(s, beta, skew);
     }
     for (const r of this.ripples) {
       h += r.amplitude * Math.sin(r.kx * x + r.kz * z - r.omega * this.time + r.phase);
@@ -395,14 +397,14 @@ export class WaveModel {
       const depth = Math.max(0.5, wave.depth[i] + (wave.depth[i + 1] - wave.depth[i]) * t);
       const norm = Math.sqrt(1 + slope * slope);
 
-      const eta = 0.5 * H * crestProfile(s, beta, skew);
-      const dEta = (0.5 * H * crestProfileSlope(s, beta, skew)) / length;
+      const eta = 0.5 * SCALE * H * crestProfile(s, beta, skew);
+      const dEta = (0.5 * SCALE * H * crestProfileSlope(s, beta, skew)) / length;
       h += eta;
       gx += -dEta * slope;
       gz += dEta;
 
       // Strøm: vannet under en kam går med bølgen, under en dal går det mot (gruntvannsteori).
-      const u = (speed * eta) / depth;
+      const u = (speed * eta) / (depth * SCALE);
       fx += (u * slope) / norm;
       fz += -u / norm;
       fy += dEta * speed * norm;
@@ -484,7 +486,7 @@ export class WaveModel {
         const invLength = 1 / (wave.length[k] + (wave.length[k + 1] - wave.length[k]) * t);
         const beta = wave.sharp[k] + (wave.sharp[k + 1] - wave.sharp[k]) * t;
         const skew = wave.skew[k] + (wave.skew[k + 1] - wave.skew[k]) * t;
-        const amplitude = 0.5 * H;
+        const amplitude = 0.5 * SCALE * H;
         if (H >= 1e-4) {
           for (let j = j0; j <= j1; j++) {
             const s = (zs[j] - crest) * invLength;

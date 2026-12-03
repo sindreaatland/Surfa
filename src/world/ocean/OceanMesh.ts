@@ -107,7 +107,8 @@ void main() {
   foamColor = mix(foamColor, uAqua, step(0.62, churn) * step(vFoam, 0.8) * (1.0 - foamShadow));
   color = mix(color, foamColor, whitewater);
 
-  writeOutput(applyFog(color, vWorldPos), mat3(viewMatrix) * n, 0.0);
+  // Dybdeomriss på vannet: en kam som skjuler vannet bak seg får en mørk kant og leses som høyde.
+  writeOutput(applyFog(color, vWorldPos), mat3(viewMatrix) * n, 0.5);
 }
 `;
 

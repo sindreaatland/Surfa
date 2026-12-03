@@ -90,6 +90,11 @@ export const CONFIG = {
 
   waves: {
     gravity: 9.81,
+    /**
+     * Stilisering: vannflaten løftes så mange ganger bølgehøyden. Bølgene «er» ca. 1,5 m for shoaling og
+     * bryting, men står som en vegg på det dobbelte, så høyden leses i bildet og kjennes i fysikken.
+     */
+    heightExaggeration: 2,
     /** Bølgekammene lagres som punkter langs x med denne avstanden. */
     crestSampleSpacing: 5,
     crestXMin: -900,
@@ -121,8 +126,8 @@ export const CONFIG = {
     foamTrailMax: 22,
     foamTrailFade: 3.5,
     /** Hvor smal og spiss kammen blir når bølgen er høy for dybden: peak = 1 + gain × (H/dybde)². */
-    crestPeakGain: 16,
-    crestPeakMax: 10,
+    crestPeakGain: 60,
+    crestPeakMax: 14,
     /** Forsiden blir brattere enn baksiden når H/dybde passerer skewStart. */
     skewStart: 0.1,
     skewGain: 2.2,
@@ -145,8 +150,8 @@ export const CONFIG = {
     setSizeMin: 3,
     setSizeMax: 6,
     /** Dypvannshøyde (kam til dal) på den største bølgen i et sett. */
-    setHeightMin: 1.2,
-    setHeightMax: 1.6,
+    setHeightMin: 1.35,
+    setHeightMax: 1.75,
     /** Tilfeldig variasjon mellom bølgene i et sett. */
     heightJitter: 0.15,
     /** Rolig periode mellom settene. */
@@ -283,8 +288,8 @@ export const CONFIG = {
      */
     yawDeg: 58,
     /** Kameraets høyde over surferen, og avstanden til ham, for de to zoom-nivåene (det første er standard). */
-    heights: [11, 6.5] as number[],
-    distances: [32, 20] as number[],
+    heights: [2.2, 1.6] as number[],
+    distances: [22, 13] as number[],
     targetHeight: 1.0,
     /** Kameraet tipper aldri mer ned enn dette, så horisonten blir stående i bildet. */
     maxPitchDeg: 15,

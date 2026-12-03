@@ -23,7 +23,7 @@ Stilen er 3D rendret som fin pixel art (t3ssel8r-inspirert).
 
 - x langs stranden, z ut fra land (z = 0 ved vannkanten, +z utover havet), y opp. Meter og sekunder.
 - Middelvannstand er y = 0. Dybdekartet gir bunnhøyde (negativ under vann).
-- `heading` 0 = mot +z, økende mot +x. Kameraet står skrått bak surferen (11 m opp, 32 m unna; Z zoomer inn til 6,5 m / 20 m) og ser i en
+- `heading` 0 = mot +z, økende mot +x. Kameraet står skrått bak surferen (2,2 m opp, 22 m unna; Z zoomer inn til 1,6 m / 13 m) og ser i en
   fast retning skrått fra siden (`camera.yawDeg`), med surferen i venstre del av bildet (`camera.sideOffset`);
   det siger mykt etter surferen (`camera.followRate`).
 - Styringen er sett fra surferen: venstre/høyre snur ham rundt sin egen akse, opp går/padler framover.
@@ -65,6 +65,9 @@ src/
   hvert punkt langs kammen. `update(dt)` flytter kammen langs sin normal med lokal bølgefart, så den
   bøyer seg rundt banker (refraksjon) og vokser på grunt vann (shoaling).
 - Modellen er tidsstyrt: `update(dt)` først, deretter gir `sample(x, z)` høyde, normal og strøm «nå».
+- Høyden leses bare når kammen stikker over kameraet og horisonten. Derfor står kameraet lavt, og vannflaten
+  løftes `waves.heightExaggeration` × bølgehøyden H (stilisering). H styrer fortsatt shoaling og bryting;
+  mesh, leppe og surferfysikk bruker alle den løftede flaten.
 - Formen på tvers av kammen er `crestProfile(s, peak, skew)`: smal, høy kam og bratt forside når bølgen
   blir høy for dybden (`waves.crestPeak*`, `waves.skew*`).
 - Bryting skjer per punkt langs kammen i `stepWave()`: starter ved H > `waves.breakRatio` × dybde (lettere
@@ -83,7 +86,7 @@ src/
 - Bildet rendres i ca. 640×360 (`render.targetPixels`) og skaleres opp av nettleseren med et helt antall
   skjermpiksler per piksel (`image-rendering: pixelated`).
 - Alle materialer er egne ShaderMaterial (GLSL3) som skriver farge + normal/omrissmaske via `writeOutput`.
-  Maske: 0 = ingen omriss (vann), 0,5 = dybdekanter (terreng), 1 = dybde- og normalkanter (figurer).
+  Maske: 0 = ingen omriss (himmel), 0,5 = dybdekanter (terreng og vann), 1 = dybde- og normalkanter (figurer).
 - Farger er rene sRGB-verdier hele veien (`ColorManagement` er av); paletten i `palette.ts` er fasit.
 - Vannshaderen lyssetter helningen i trinn (`ocean.reliefGain`) så forsiden blir en mørk vegg, tegner en
   lys linje på toppene (`ocean.crestLineWidth`) og tegner skummet fra `aFoam` med støy og skygge i trinn.

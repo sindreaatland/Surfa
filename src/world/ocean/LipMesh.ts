@@ -120,7 +120,7 @@ export class LipMesh {
           const progress = p0 + (p1 - p0) * t;
           const x = w.crestXMin + (i + t) * spacing;
           const crestZ = wave.crestZ[i] + (wave.crestZ[i + 1] - wave.crestZ[i]) * t;
-          const H = wave.height[i] + (wave.height[i + 1] - wave.height[i]) * t;
+          const H = (wave.height[i] + (wave.height[i + 1] - wave.height[i]) * t) * w.heightExaggeration;
           const slope = wave.slope[i] + (wave.slope[i + 1] - wave.slope[i]) * t;
           const norm = Math.sqrt(1 + slope * slope);
           const crestY = this.waves.height(x, crestZ);
